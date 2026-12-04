@@ -455,3 +455,11 @@ def test_un_tipo_inventado_es_un_error(gemini_falso):  # noqa: F811
         {"text": json.dumps({"tipo": "ejecutar"})}]}}]}
     with pytest.raises(GeminiNoDisponible, match="tipo"):
         ClienteGemini("k").traducir("x", "y")
+
+
+@pytest.fixture(autouse=True)
+def _sin_sugerencias_de_compras(monkeypatch):
+    """Estas pruebas no son de la sugerencia «Compras» de la conciliación (1/12/2026):
+    la apagan para seguir viendo «¿categoría?» en el comercio de prueba."""
+    from places.finanzas.core import conciliacion
+    monkeypatch.setattr(conciliacion, "SUGERIR_COMPRAS_HASTA", 0)

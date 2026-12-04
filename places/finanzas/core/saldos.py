@@ -46,7 +46,7 @@ MOTIVO_RENDIMIENTO = "Rendimiento FIMA"
 DIAS_EXTRACTO_VIEJO = 3
 #: Roles con los que un gasto ya no es efectivo "sin decidir".
 _ROLES_NO_EFECTIVO = ("origen", "mismo", "arrastre", "tarjeta", "reversion", "anterior",
-                      "ajuste", "resumen")
+                      "ajuste", "resumen", "suma", "banco")
 
 _RE_PARTE = re.compile(r"(fima|efectivo|efvo)\s*[:=]?\s*(\$?\s*[\d.,]+k?)", re.IGNORECASE)
 _RE_RESTO = re.compile(r"^[\s,;y]*$", re.IGNORECASE)

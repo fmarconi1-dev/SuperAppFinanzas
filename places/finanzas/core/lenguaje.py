@@ -37,6 +37,7 @@ from places.finanzas.core.comandos import (
     _leer_respuesta_lote,
     _texto_propuesta,
     guardar_estado,
+    orden_de,
     normalizar,
     parsear_gasto,
 )
@@ -51,7 +52,10 @@ _DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domin
 _CORRECCIONES = (
     "Correcciones a una propuesta abierta (por número de renglón, separadas por coma): "
     "N categoría · N no (no se carga) · N es ID (es ese gasto ya cargado) · "
-    "N efectivo / N tarjeta (para lo que sobra) · ok (acepta) · cancelar (descarta). "
+    "N efectivo / N tarjeta / N banco (para lo que sobra; banco = un pago del banco que ya cargó) · N ya cargado (un pago de tarjeta que "
+    "Franco ya cargó a mano) · varios a la vez: «del 38 al 56 efectivo», «5 y 7 no», "
+    "«sacá el 5» (= 5 no) · «sobrantes efectivo» / «sobrantes tarjeta» (todos los "
+    "sobrantes sin decidir) · «ver sobrantes» · ok (acepta) · cancelar (descarta). "
     "Un débito con una categoría de ingreso resta de ese ingreso: «el 8 se resta de "
     "Haberes SBT» es «8 Haberes SBT»."
 )
@@ -79,7 +83,7 @@ def _sin_ok_no_pedido(orden: str, texto: str, cantidad: int) -> Optional[str]:
         return orden
     if not r.correcciones:
         return None
-    return ", ".join(f"{n} {que}" for n, que in r.correcciones)
+    return ", ".join(orden_de(n, que) for n, que in r.correcciones)
 
 
 # -- ¿Qué renglones nombró Franco? (segunda corrida en Fly, 4/11/2026: «el profe es
@@ -124,6 +128,10 @@ def _nombrados(texto: str, texto_propuesta: str, categorias: list[str]) -> set[i
     # «1. Salidas» o «2) compras» también nombran al renglón (11/11/2026); «2.500» no.
     numeros_msj = {int(n) for n in re.findall(r"(?<![\d.,/])(\d{1,3})(?![\d,/]|[.]\d)",
                                               mensaje)}
+    # «del 38 al 56»: nombra todos los renglones del medio (1/12/2026).
+    for a, b in re.findall(r"(?<![\d.,/])(\d{1,3})\s*(?:-|a|al)\s*(\d{1,3})(?![\d,/]|[.]\d)",
+                           mensaje):
+        numeros_msj.update(range(int(a), int(b) + 1))
     # Un monto de menos de $100 es un número de renglón ("el 4"), no un monto.
     montos_msj = [v for c, u in _RE_MONTO_MENSAJE.findall(mensaje)
                   if (v := _monto(c, u)) and v >= 100]
@@ -166,12 +174,13 @@ def _solo_lo_nombrado(orden: str, texto: str, texto_propuesta: str, cantidad: in
     if r is None or not r.correcciones:
         return orden
     nombrados = _nombrados(texto, texto_propuesta, categorias)
-    quedan = [(n, que) for n, que in r.correcciones if n in nombrados]
+    # «sobrantes efectivo» y «ver sobrantes» no nombran un renglón: valen por sí mismas.
+    quedan = [(n, que) for n, que in r.correcciones if n in nombrados or n <= 0]
     if len(quedan) == len(r.correcciones):
         return orden
     if not quedan and not r.aceptar:
         return None
-    return ", ".join([f"{n} {que}" for n, que in quedan] + (["ok"] if r.aceptar else []))
+    return ", ".join([orden_de(n, que) for n, que in quedan] + (["ok"] if r.aceptar else []))
 
 
 def _signo_cruzado(conn: sqlite3.Connection, orden: str, *, hoy: date, wid: int,

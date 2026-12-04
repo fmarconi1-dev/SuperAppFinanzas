@@ -157,3 +157,11 @@ def test_cargados_a_mano_con_la_fecha_del_mes_siguiente_coinciden(db):
     _cargar(db, date(2026, 11, 2), "Haberes UCEMA", ingresos=404625)
     r = _mandar(db, _extracto([("28/10/2026", UCEMA, 404625)]))
     assert "Coinciden 1" in r.texto
+
+
+@pytest.fixture(autouse=True)
+def _sin_sugerencias_de_compras(monkeypatch):
+    """Estas pruebas no son de la sugerencia «Compras» de la conciliación (1/12/2026):
+    la apagan para seguir viendo «¿categoría?» en el comercio de prueba."""
+    from places.finanzas.core import conciliacion
+    monkeypatch.setattr(conciliacion, "SUGERIR_COMPRAS_HASTA", 0)

@@ -625,8 +625,9 @@ def _interpretar(
         r = tarjetas.responder(conn, lote, aceptar=False, cancelar=False, correcciones=(),
                                user_id=user_id, wid=wid, ahora=ahora, dolar=valor)
         return Respuesta(r.texto, r.resultado)
-    if lote and (respuesta_lote := _leer_respuesta_lote(limpio, _cantidad(lote.propuesta),
-                                                        parcial=True)):
+    if lote and (respuesta_lote := _leer_respuesta_lote(
+            limpio, _cantidad(lote.propuesta), parcial=True,
+            sobrantes=tipo_lote == "extracto")):
         r = _contestar_lote(conn, lote, tipo_lote, respuesta_lote, user_id, wid, ahora, hoy,
                             cotizador)
         if not respuesta_lote.no_entendidas:
@@ -636,8 +637,10 @@ def _interpretar(
         faltan = "\n".join(f"  • «{p}»" for p in respuesta_lote.no_entendidas)
         hecho = ("Lo demás ya lo anoté." if respuesta_lote.correcciones
                  else "Lo demás queda como te lo propuse.")
-        return Respuesta(f"⚠️ No entendí esto:\n{faltan}\n{hecho} Escribilo como "
-                         f"*N categoría* (por ejemplo *8 salidas*) y después *ok*.\n\n{r.texto}",
+        return Respuesta(f"⚠️ No entendí esto:\n{faltan}\n{hecho} Decime el número de renglón "
+                         "y qué hacer: *8 salidas* (categoría), *8 no* (no se carga), "
+                         "*5 y 7 no*, *del 38 al 56 efectivo*; y después *ok*.\n\n"
+                         f"{r.texto}",
                          r.resultado, r.transaccion_id, entender=True)
 
     if not limpio:
@@ -1016,6 +1019,60 @@ _RE_EMPIEZA_COMO_GASTO = re.compile(r"^(?:\+|\$|hoy\b|ayer\b|\d)", re.IGNORECASE
 _RE_CORRECCION = re.compile(r"^(\d{1,3})(?:\s*[.):-]\s*(?=\D)|\s+)(\S.*)$")
 #: Las correcciones van separadas por coma, punto y coma o renglón.
 _RE_SEPARADOR_LOTE = re.compile(r"\s*[,;|\n]\s*")
+#: Varios renglones de una vez (1/12/2026): «del 38 al 56 efectivo», «38-56 efectivo»,
+#: «5 y 7 no», «sacá el 5 y el 7», «sobrantes efectivo», «ver sobrantes».
+_RE_RANGO = re.compile(r"^(?:del\s+)?(\d{1,3})\s*(?:-|a|al)\s*(\d{1,3})\s+(\S.*)$", re.IGNORECASE)
+_RE_LISTA = re.compile(r"^(\d{1,3}(?:\s*(?:y|e)\s*(?:el\s+|la\s+)?\d{1,3})+)\s+(\S.*)$",
+                       re.IGNORECASE)
+_RE_SACAR = re.compile(r"^(?:saca|sacar|sacalo|sacalos|borra|borrar|quita|quitar|descarta|"
+                       r"descartar|no cargues|no cargar)\s+(?:el\s+|los\s+|la\s+|las\s+)?"
+                       r"(\d{1,3}(?:\s*(?:y|e)\s*(?:el\s+|la\s+)?\d{1,3})*)$")
+_RE_SOBRANTES = re.compile(
+    r"^(?:(?:son|van|es|sale|salen)\s+)?(?:(?:los|todos|todo|las)\s+)*"
+    r"(?:sobrantes?|que sobran)\s*(?:(?:son|van|es|sale|salen|a|como)\s+)?"
+    r"(?:(?:en|de)\s+)?(efectivo|tarjeta|banco)$")
+_RE_TODOS = re.compile(r"^(?:todos?|todas?)\s+(?:(?:son|van|es|en|de)\s+)?(efectivo|tarjeta|banco)$")
+_RE_VER_SOBRANTES = re.compile(r"^(?:ver|mostra|mostrame|mostrar|dame|muestra|muestrame)\s+"
+                               r"(?:todos\s+)?(?:los\s+)?sobrantes$")
+#: Números de renglón con significado especial (ver `conciliacion`).
+TODOS_LOS_SOBRANTES = 0
+VER_SOBRANTES = -1
+
+
+def orden_de(n: int, que: str) -> str:
+    """La corrección `(n, que)` otra vez como texto (lo que Franco escribiría)."""
+    if n == TODOS_LOS_SOBRANTES:
+        return f"sobrantes {que}"
+    if n == VER_SOBRANTES:
+        return "ver sobrantes"
+    return f"{n} {que}"
+
+
+def _expandir(p: str, cantidad: int, sobrantes: bool) -> Optional[list[tuple[int, str]]]:
+    """Las correcciones que dice un pedazo del mensaje, o None si no es una."""
+    clave = normalizar(p).strip(" .!¡?¿")
+    if sobrantes:
+        if m := (_RE_SOBRANTES.match(clave) or _RE_TODOS.match(clave)):
+            return [(TODOS_LOS_SOBRANTES, m.group(1))]
+        if _RE_VER_SOBRANTES.match(clave):
+            return [(VER_SOBRANTES, "ver")]
+    if m := _RE_SACAR.match(clave):
+        numeros = [int(n) for n in re.findall(r"\d+", m.group(1))]
+        return [(n, "no") for n in numeros] if all(1 <= n <= cantidad for n in numeros) else None
+    if m := _RE_RANGO.match(p):
+        desde, hasta = int(m.group(1)), int(m.group(2))
+        if not 1 <= desde <= hasta <= cantidad:
+            return None
+        return [(n, " ".join(m.group(3).split())) for n in range(desde, hasta + 1)]
+    if m := _RE_LISTA.match(p):
+        numeros = [int(n) for n in re.findall(r"\d+", m.group(1))]
+        if not all(1 <= n <= cantidad for n in numeros):
+            return None
+        return [(n, " ".join(m.group(2).split())) for n in numeros]
+    if m := _RE_CORRECCION.match(p):
+        if 1 <= int(m.group(1)) <= cantidad:
+            return [(int(m.group(1)), " ".join(m.group(2).split()))]
+    return None
 
 
 def _cantidad(propuesta: dict) -> int:
@@ -1035,8 +1092,8 @@ class RespuestaLote:
     no_entendidas: tuple[str, ...] = ()
 
 
-def _leer_respuesta_lote(texto: str, cantidad: int, *,
-                         parcial: bool = False) -> Optional[RespuestaLote]:
+def _leer_respuesta_lote(texto: str, cantidad: int, *, parcial: bool = False,
+                         sobrantes: bool = True) -> Optional[RespuestaLote]:
     """¿El mensaje contesta la propuesta? None si es otra cosa (un gasto, `agenda`).
 
     Contesta si es `ok`/sí, `no`/`cancelar`, o una lista separada por comas de
@@ -1070,8 +1127,8 @@ def _leer_respuesta_lote(texto: str, cantidad: int, *,
         return None
     correcciones, no_entendidas, validas = [], [], 0
     for i, p in enumerate(partes):
-        m = _RE_CORRECCION.match(p)
-        if not m or not 1 <= int(m.group(1)) <= cantidad:
+        hechas = _expandir(p, cantidad, sobrantes)
+        if hechas is None:
             # Parcial, solo si **empieza** como respuesta: «evento: viernes, 3 cumpleaños»
             # es un evento, no el renglón 3 (la propuesta queda abierta 48 h).
             if not parcial or i == 0 or _RE_COMANDO_AGENDA.match(texto.strip()):
@@ -1079,10 +1136,10 @@ def _leer_respuesta_lote(texto: str, cantidad: int, *,
             no_entendidas.append(p)
             continue
         validas += 1
-        que = " ".join(m.group(2).split())
-        if normalizar(que).strip(" .!¡?¿") in SI:
-            continue    # "2 ok": queda como se propuso
-        correcciones.append((int(m.group(1)), que))
+        for n, que in hechas:
+            if normalizar(que).strip(" .!¡?¿") in SI:
+                continue    # "2 ok": queda como se propuso
+            correcciones.append((n, que))
     if not validas:
         return None
     return RespuestaLote(aceptar=aceptar and not no_entendidas,

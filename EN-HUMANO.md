@@ -9,6 +9,36 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 ---
 
+## 4 de diciembre de 2026 — Conciliación lista para subir
+
+**Qué se hizo.** A lo del 1/12 se le sumó una respuesta más: *N banco*, para un gasto tuyo que salió de la cuenta pero no coincide renglón a renglón. Con el extracto del 4/12 y los dos resúmenes de tarjeta se ensayó la carga completa sobre una copia de la base.
+
+**Para qué te sirve.** Dejás el extracto y las tarjetas al día sin que se duplique lo que ya habías cargado a mano.
+
+**Qué sigue.** Desplegás, y después se sube la carga a producción.
+
+---
+
+## 1 de diciembre de 2026 — El Secretario se explica mejor al conciliar
+
+**Qué se hizo.**
+- **Ya no inventa coincidencias raras.** El extracto del 30/11 mostraba «¿será Servicios $63.000?» para una compra de títulos. Ahora una compra de títulos o de dólares solo se compara con lo suyo.
+- **Entiende cuando el banco parte una compra en dos.** Cargaste «Compra Divisa $78.369,52» y el banco puso dos filas de $62.865,01 y $15.504,51. Antes salía como dos faltantes y un sobrante «efectivo». Ahora te dice «suman justo» y lo une.
+- **Ya no da por efectivo lo que claramente no lo es.** Dólares, inversiones e impuestos que no están en el banco quedan «sin decidir», y el *ok* te los pide antes de cargar nada.
+- **Contestás por bloques.** *del 38 al 56 efectivo*, *5 y 7 no*, *sacá el 5*, *sobrantes efectivo*. Cuando hay muchos sobrantes los resume y *ver sobrantes* los muestra.
+- **Los pagos de tarjeta que ya cargaste a mano** ahora tienen número: *1 ya cargado* y dejan de esperar un resumen.
+- **Los ejemplos del final usan los números de esa propuesta.**
+
+- **Lo que falta sale ordenado.** Compras con débito, otros pagos, transferencias recibidas y otros. Un mismo comercio queda junto: *del 2 al 4 salidas*.
+- **Los comercios chicos se sugieren como Compras** y las transferencias que te mandan los amigos como devolución de esas compras. Lo grande (la UBA, los haberes de la Fundación) se pregunta. Nada de esto queda guardado como regla: te pregunta cada vez.
+- **Servicios que no está en el banco ya no se da por efectivo.**
+
+**Para qué te sirve.** Menos mensajes, menos riesgo de aceptar algo mal con un *ok* apurado.
+
+**Qué sigue.** Que lo pruebes con el próximo extracto (después de pushear y desplegar). Lo de entender frases libres con Gemini necesita `LENGUAJE_NATURAL=1`, que sigue apagado.
+
+---
+
 ## 19 de noviembre de 2026 — El Secretario ya no se traba con una línea que no entiende
 
 **Qué se hizo.**

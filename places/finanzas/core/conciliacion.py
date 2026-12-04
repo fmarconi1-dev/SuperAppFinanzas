@@ -27,7 +27,12 @@ Las reglas, en el orden en que se aplican:
    Reconciliación* con `ingresos` del mismo signo que el banco).
 6. **Sobrantes.** Lo cargado a mano que no está en el banco es efectivo, salvo
    que Franco diga tarjeta. Lo de los últimos 5 días del extracto no se
-   pregunta: puede salir en el próximo.
+   pregunta: puede salir en el próximo. **Desde el 1/12/2026** no se da por
+   efectivo (queda «sin decidir» y el `ok` espera) lo que nunca lo es (divisas,
+   inversiones, impuestos) ni lo que es candidato de un faltante.
+7. **Sumas** (1/12/2026). Un gasto cargado como uno solo que el banco partió en
+   2 a 4 filas (suman ±$1) se propone como una sola coincidencia: la primera fila
+   es el rol `mismo` y las otras `suma`. Nunca se aplica sin que Franco lo vea.
 
 Montos del banco en **centavos enteros**; los de `transacciones` son pesos.
 """
@@ -129,7 +134,33 @@ _MOTIVOS_DEL_SECRETARIO = {"ajuste reconciliacion", "rendimiento fima", "caja",
 #: "anterior" = un gasto de antes del corte que ya tiene su fila del banco antes
 #: del corte: queda fuera del juego para no confundirlo con una fila nueva igual.
 _ROLES_EXCLUSIVOS = ("origen", "mismo", "arrastre", "efectivo", "tarjeta", "reversion",
-                     "anterior", "resumen")
+                     "anterior", "resumen", "banco")
+#: Categorías que nunca son efectivo: si están cargadas y no aparecen en el banco, no se
+#: da por hecho que sean efectivo (1/12/2026: «Compra Divisa $78.369,52 → efectivo» era la
+#: suma de dos filas «Comp. Titulos»). Servicios también (Franco, 1/12/2026: «debería
+#: estar en el extracto»). Se le pregunta a Franco.
+_NUNCA_EFECTIVO = {"compra divisa", "venta divisa", "inversiones", "impuestos", "servicios"}
+#: Con más sobrantes dados por efectivo que esto, se muestran de a uno solo si Franco
+#: contesta *ver sobrantes*; mientras tanto va el resumen (C, 1/12/2026).
+MAX_SOBRANTES_A_LA_VISTA = 6
+#: Agrupar lo que falta (Franco, 1/12/2026): un comercio chico con débito se sugiere como
+#: «Compras» (los grandes, como la UBA que se descuenta de Haberes SBT, se preguntan); una
+#: transferencia que entra de terceros se sugiere como devolución de esas compras, mientras
+#: no pase de lo gastado en los 30 días anteriores. Lo sugerido no aprende reglas: se
+#: pregunta cada vez (Franco: «que me pregunte cada vez»).
+SUGERIR_COMPRAS_HASTA = 10_000_000       # $100.000, en centavos
+REINTEGRO_COMPRA_HASTA = 30_000_000      # una compra de más de $300.000 no se reparte con amigos
+SECCIONES = ("Compras con débito", "Otros pagos (transferencias, impuestos, servicios)",
+             "Transferencias recibidas "
+             "(¿devoluciones de las compras?)", "Otros")
+#: Comercios de los que no se aprende la categoría: el mismo cobrador sirve para cosas distintas.
+_NO_APRENDER = ("MERPAGO",)
+#: Números de renglón con significado especial en las correcciones (`comandos`).
+TODOS_LOS_SOBRANTES = 0
+VER_SOBRANTES = -1
+_YA_CARGADO = {"ya cargado", "ya esta", "ya lo cargue", "ya cargue", "manual", "a mano",
+               "ya cargado a mano", "ya lo cargue a mano", "ya esta cargado", "cargado",
+               "ya lo tengo", "ya lo cargue yo"}
 
 
 class ConciliacionInvalida(ValueError):
@@ -266,7 +297,7 @@ def _cargados(conn: sqlite3.Connection, wid: int, desde: date, hasta: date) -> l
                   AND e.rol = 'efectivo') AS efectivo_id,
                (SELECT COUNT(*) FROM emparejamientos e WHERE e.transaccion_id = t.id
                   AND e.rol IN ('origen', 'mismo', 'arrastre', 'tarjeta', 'reversion',
-                                'anterior', 'resumen')) AS ocupado
+                                'anterior', 'resumen', 'suma', 'banco')) AS ocupado
         FROM transacciones t
         LEFT JOIN gasto_cuentas gc ON gc.transaccion_id = t.id
         LEFT JOIN categorias c ON c.motivo = t.motivo AND c.workspace_id = t.workspace_id
@@ -333,7 +364,7 @@ def _en_ventana(fila: FilaBanco, c: Cargado) -> bool:
 #: día, la fecha es el primer día hábil del mes que viene (Franco, 6/11/2026:
 #: los haberes de UCEMA del 28/10 son de noviembre; así los cargaba a mano).
 #: El banco sigue diciendo su fecha; la cambia solo el gasto que se carga.
-FECHA_MES_SIGUIENTE = {"Haberes UCEMA": 25}
+FECHA_MES_SIGUIENTE = {"Haberes UCEMA": 25, "Haberes Fundación": 25}
 
 
 def fecha_contable(motivo: Optional[str], fecha: date) -> date:
@@ -418,6 +449,32 @@ def _netos(filas: list[FilaBanco], debitos: list[int], creditos: list[int],
                 for j in hallado:
                     libres_c.remove(j)
                 break
+    return grupos
+
+
+def _sumas(filas: list[FilaBanco], debitos: list[int],
+           sueltos: list[Cargado]) -> dict[int, list[int]]:
+    """{gasto: [filas]} para gastos cargados como **uno solo** que el banco partió en varios.
+
+    Caso real del 11/11/2026: Franco cargó «Compra Divisa $78.369,52» y el banco
+    lo trajo como dos «Comp. Titulos» ($62.865,01 + $15.504,51). Se reconoce
+    cuando 2 a 4 débitos en la ventana del gasto suman lo cargado (±$1). Como
+    con los netos, se muestra para que Franco lo confirme: nunca se aplica solo.
+    """
+    grupos: dict[int, list[int]] = {}
+    libres = list(debitos)
+    for c in sorted(sueltos, key=lambda c: (c.fecha, c.id)):
+        if not c.es_debito or c.ingresos < 0:
+            continue
+        cerca = [i for i in libres if _en_ventana(filas[i], c)][:10]
+        hallado = next((list(combo) for k in range(2, 5)
+                        for combo in itertools.combinations(cerca, k)
+                        if abs(sum(-filas[i].monto for i in combo) - c.importe) <= TOLERANCIA),
+                       None)
+        if hallado:
+            grupos[c.id] = hallado
+            for i in hallado:
+                libres.remove(i)
     return grupos
 
 
@@ -578,6 +635,19 @@ def proponer_extracto(
     def antes_del_ajuste(creado_en: str) -> bool:
         return ajuste_inicial is not None and creado_en < ajuste_inicial
 
+    # Un gasto cargado como uno solo que el banco partió en varias filas.
+    ya_pares = _pares_venta_divisa(cargados)
+    en_netos = {cid for cid, _ in netos.values()}
+    en_netos_filas = set(netos) | {j for _, js in netos.values() for j in js}
+    sumas = _sumas(
+        nuevas,
+        [i for i in emparejables if i not in asignados and i not in empates
+         and i not in en_netos_filas and nuevas[i].monto < 0],
+        [c for c in cargados if c.id not in usados and c.id not in en_netos and not c.efectivo_id
+         and c.id not in ya_pares and c.fecha >= desde_corte
+         and not antes_del_ajuste(c.creado_en)])
+    sumados = {i: (cid, pos) for cid, idx in sumas.items() for pos, i in enumerate(idx)}
+
     fechas_involucradas = [por_id[c].fecha for c, _ in asignados.values()] + [
         date.fromisoformat(g["fecha"]) for g in gastos_devueltos.values()] + [
         por_id[cid].fecha for cid, _ in netos.values()]
@@ -601,7 +671,7 @@ def proponer_extracto(
             c = por_id[cid]
             correccion = (abs(f.monto) if por == "monto" and abs(f.monto) != c.importe else None)
             items.append({**base, "clase": "coincide", "txn": cid, "por": por,
-                          "desc": c.describir(), "correccion": correccion,
+                          "importe": c.importe, "desc": c.describir(), "correccion": correccion,
                           "arrastre": antes_del_ajuste(c.creado_en),
                           "efectivo_id": c.efectivo_id, "debito": c.es_debito,
                           "devolucion_manual": c.pasivos < 0,
@@ -617,6 +687,19 @@ def proponer_extracto(
             c = por_id[cid]
             items.append({**base, "clase": "devolucion", "txn": cid, "grupo": grupo,
                           "desc": c.describir(), "arrastre": antes_del_ajuste(c.creado_en)})
+        elif i in sumados:
+            cid, pos = sumados[i]
+            c = por_id[cid]
+            if pos == 0:
+                total = sum(-nuevas[j].monto for j in sumas[cid])
+                items.append({**base, "clase": "coincide", "txn": cid, "por": "suma",
+                              "grupo": i, "partes": len(sumas[cid]), "importe": c.importe, "desc": c.describir(),
+                              "correccion": total if total != c.importe else None,
+                              "arrastre": False, "efectivo_id": None, "debito": True,
+                              "devolucion_manual": False, "ingreso_negativo": False})
+            else:
+                items.append({**base, "clase": "parte", "txn": cid, "grupo": sumas[cid][0],
+                              "desc": c.describir()})
         elif i in devoluciones:
             g = gastos_devueltos[devoluciones[i]]
             items.append({**base, "clase": "devolucion", "txn": g["id"],
@@ -625,9 +708,16 @@ def proponer_extracto(
                           "arrastre": antes_del_ajuste(g["creado_en"])})
         else:
             motivo, origen = _categoria_propuesta(conn, wid, f, t, existentes)
+            if motivo is None and t == "gasto" and i not in empates:
+                motivo = _sugerida_de_compra(f, existentes)
+                origen = "sugerida" if motivo else None
             items.append({**base, "clase": "falta", "motivo": motivo, "origen": origen,
+                          "seccion": _seccion(f),
                           "empate": [por_id[x].describir() for x in empates.get(i, [])],
                           "empate_ids": empates.get(i, [])})
+
+    _sugerir_reintegros(items, nuevas, tratamientos, existentes)
+    _agrupar_faltantes(items, nuevas)
 
     emparejados = {it["txn"] for it in items if it["clase"] == "coincide"}
     tope = hasta - timedelta(days=DIAS_COLA)
@@ -641,8 +731,12 @@ def proponer_extracto(
             continue
         # Un "Pago tarjeta" cargado a mano no es efectivo: desde el corte el pago
         # se reemplaza por el detalle del resumen (paso 5). Queda sin decidir.
-        destino = None if _norm(c.motivo) == "pago tarjeta" else "efectivo"
-        sobran.append({"clase": "sobra", "txn": c.id, "desc": c.describir(), "destino": destino})
+        # Tampoco se da por efectivo lo que nunca lo es (divisas, inversiones, impuestos):
+        # se le pregunta a Franco (1/12/2026).
+        destino = (None if _norm(c.motivo) == "pago tarjeta" or _norm(c.motivo) in _NUNCA_EFECTIVO
+                   else "efectivo")
+        sobran.append({"clase": "sobra", "txn": c.id, "desc": c.describir(), "destino": destino,
+                       "motivo": c.motivo})
     # Un faltante y un sobrante de montos parecidos (un redondeo, unos centavos
     # de más) pueden ser el mismo gasto: no se empareja solo (la tolerancia
     # acordada es $1), pero se sugiere, para que no quede cargado dos veces.
@@ -655,6 +749,7 @@ def proponer_extracto(
         f = nuevas[it["fila"]]
         parecidos = [c for c in sueltos
                      if c.es_debito == (f.monto < 0) and _en_ventana(f, c)
+                     and _categorias_compatibles(it["motivo"], c.motivo)
                      and TOLERANCIA < abs(abs(f.monto) - c.importe) <= abs(f.monto) * 5 // 100]
         # Un cobro en efectivo que se deposita días después (los haberes de SBT):
         # un ingreso cargado a mano en la misma categoría, hasta 30 días antes.
@@ -666,15 +761,119 @@ def proponer_extracto(
                           and abs(f.monto - c.importe) <= abs(f.monto) * 5 // 100]
         it["parecidos"] = [c.id for c in parecidos]
         it["parecidos_desc"] = [c.describir() for c in parecidos]
+    # Un sobrante que además es candidato de un faltante puede ser ese mismo gasto:
+    # no se da por efectivo, se pregunta.
+    candidatos = {cid for it in items if it["clase"] == "falta" for cid in it.get("parecidos", [])}
+    for s in sobran:
+        if s["txn"] in candidatos:
+            s["destino"] = None
     items.extend(sobran)
 
     _numerar(items)
+    from places.finanzas.core.metrics import saldo_cuenta_corriente  # diferido (pandas)
     return {"tipo": "extracto", "ancla": ancla_nueva, "orden_inicial": ultima["orden"] + 1,
+            "saldo_app": _cent(saldo_cuenta_corriente(conn, user_id=user_id)),
             "filas": [_fila_json(f, t) for f, t in zip(nuevas, tratamientos)],
             "items": items, "numerados": sum(1 for it in items if it.get("n")),
             "anteriores": anteriores,
             "desde": desde.isoformat(), "hasta": hasta.isoformat(),
             "saldo_final": nuevas[-1].saldo, "esperan": esperan}
+
+
+def _seccion(f: FilaBanco) -> int:
+    """En qué grupo se muestra lo que falta (índice de `SECCIONES`)."""
+    if f.monto < 0 and f.tipo.startswith("COMPRA DEBITO"):
+        return 0
+    if f.monto < 0:
+        return 1
+    if f.tipo.startswith(("TRANSFERENCIA DE TERCEROS", "CREDITO TRANSFERENCIA")):
+        return 2
+    return 3
+
+
+def _sugerida_de_compra(f: FilaBanco, existentes: list[str]) -> Optional[str]:
+    """La categoría que se sugiere para un débito de comercio (Franco, 1/12/2026).
+
+    Los comercios chicos son *Compras*; los `MERPAGO*` también, de cualquier monto; salvo
+    los CMORRES grandes, que son *Salidas*. Un comercio grande que no es de Mercado Pago
+    (la UBA, que se descuenta de Haberes SBT) se pregunta.
+    """
+    if not f.tipo.startswith("COMPRA DEBITO") or f.monto >= 0:
+        return None
+    comercio = (f.comercio or "").upper()
+    grande = -f.monto > SUGERIR_COMPRAS_HASTA
+    if comercio.startswith("MERPAGO"):
+        nombre = "Salidas" if grande and "CMORRES" in comercio else "Compras"
+    elif grande:
+        return None
+    else:
+        nombre = "Compras"
+    return motivo_existente(nombre, existentes)
+
+
+def _sugerir_reintegros(items: list[dict], nuevas: list[FilaBanco], tratamientos: list[str],
+                        existentes: list[str]) -> None:
+    """Las transferencias que entran, como devolución de las compras recién hechas.
+
+    Franco (1/12/2026): los amigos le devuelven su parte de las compras compartidas y
+    no sabe cuál transferencia es de cuál. Cada una se sugiere como *devolución de la
+    categoría de la compra grande que reparte* (la convención de siempre, `pasivos`
+    negativo): los CMORRES son Salidas, así que su devolución resta de Salidas y no de
+    Compras. Se sugiere solo hasta lo gastado en los 30 días anteriores: lo que pasa de
+    eso (los haberes de la Fundación, +$2.410.000) se pregunta.
+    """
+    compras = motivo_existente("Compras", existentes)
+    pozo = [[nuevas[it["fila"]].fecha, -nuevas[it["fila"]].monto, it["motivo"] or compras]
+            for it in items
+            if it["clase"] == "falta" and nuevas[it["fila"]].tipo.startswith("COMPRA DEBITO")
+            and -REINTEGRO_COMPRA_HASTA <= nuevas[it["fila"]].monto < 0]
+    entran = sorted((it for it in items if it["clase"] == "falta" and not it["motivo"]
+                     and tratamientos[it["fila"]] == "terceros" and nuevas[it["fila"]].monto > 0),
+                    key=lambda it: nuevas[it["fila"]].fecha)
+    for it in entran:
+        f = nuevas[it["fila"]]
+        # La compra más grande primero: es la que se reparte entre varios.
+        usables = sorted((p for p in pozo if p[2] and p[1] > 0
+                          and p[0] <= f.fecha <= p[0] + timedelta(days=DIAS_DEVOLUCION)),
+                         key=lambda p: -p[1])
+        if sum(p[1] for p in usables) < f.monto:
+            continue
+        falta, motivo = f.monto, usables[0][2]
+        for p in usables:
+            tomo = min(p[1], falta)
+            p[1] -= tomo
+            falta -= tomo
+            if not falta:
+                break
+        it["motivo"], it["origen"] = motivo, "reintegro"
+
+
+def _agrupar_faltantes(items: list[dict], nuevas: list[FilaBanco]) -> None:
+    """Ordena lo que falta por grupo y, adentro, por comercio: así los números de un mismo
+    comercio quedan juntos y se contestan de una vez («del 3 al 5 compras»)."""
+    posiciones = [i for i, it in enumerate(items) if it["clase"] == "falta"]
+    ordenadas = sorted((items[i] for i in posiciones), key=lambda it: (
+        it["seccion"], (nuevas[it["fila"]].comercio or nuevas[it["fila"]].tipo).upper(),
+        it["fila"]))
+    for i, it in zip(posiciones, ordenadas):
+        items[i] = it
+
+
+#: Categorías que no se confunden con otras: una compra de títulos nunca es «Servicios».
+_CATEGORIAS_PROPIAS = {"inversiones", "compra divisa", "venta divisa"}
+
+
+def _categorias_compatibles(propuesta: Optional[str], cargada: str) -> bool:
+    """¿Puede un gasto cargado en `cargada` ser la fila que se propone en `propuesta`?
+
+    Sin categoría propuesta, sí. Si alguna de las dos es de las que no se confunden
+    (inversiones, divisas), tienen que ser la misma (1/12/2026: «¿será #527 Servicios
+    $63.000?» para una compra de títulos).
+    """
+    if not propuesta:
+        return True
+    a, b = _norm(propuesta), _norm(cargada)
+    return a == b or not ({a, b} & _CATEGORIAS_PROPIAS)
 
 
 def _motivos(conn: sqlite3.Connection, wid: int) -> list[str]:
@@ -702,10 +901,13 @@ def _numerar(items: list[dict]) -> None:
     (correcciones, la regla del corte, devoluciones) y al final los sobrantes."""
     n = 0
     for clase_ok in (lambda it: it["clase"] == "falta",
-                     lambda it: it["clase"] == "devolucion" or (
+                     lambda it: it["clase"] in ("devolucion", "parte") or (
                          it["clase"] == "coincide" and (it["correccion"] or it["arrastre"]
-                                                         or it["por"] in ("bruto", "neto"))),
-                     lambda it: it["clase"] == "sobra"):
+                                                         or it["por"] in ("bruto", "neto",
+                                                                          "suma"))),
+                     lambda it: it["clase"] == "sobra",
+                     # Al final, para no correr los números de los sobrantes.
+                     lambda it: it["clase"] == "esperando"):
         for it in items:
             if clase_ok(it):
                 n += 1
@@ -750,15 +952,27 @@ def texto_propuesta(prop: dict, *, nuevo_ancla: bool) -> str:
     if internos:
         lineas.append(f"↔ Internos {len(internos)} (FIMA y cajero): no se cargan.")
     for it in de("esperando"):
-        lineas.append(f"⏳ Esperando el resumen: {_linea_fila(filas[it['fila']])} "
-                      "(se desarma cuando me mandes el resumen)")
+        n = f"{it['n']}" if it.get("n") else ""
+        sale = (f" Si ya cargaste esos gastos a mano, contestá *{n} ya cargado*." if n else "")
+        # Con el número adelante, igual que los demás renglones (lenguaje.py los lee así).
+        lineas.append(f"{n + '. ' if n else ''}⏳ Esperando el resumen: "
+                      f"{_linea_fila(filas[it['fila']])} "
+                      f"(se desarma cuando me mandes el resumen).{sale}")
+    if a_mano := de("cargado_a_mano"):
+        lineas.append(f"✔ {len(a_mano)} pago(s) de tarjeta que ya cargaste a mano: no se desarman.")
 
     faltan = de("falta")
     if faltan:
         lineas.append("\n*Faltan* (te propongo):")
+        seccion = None
         for it in faltan:
+            if it.get("seccion") is not None and it["seccion"] != seccion:
+                seccion = it["seccion"]
+                lineas.append(f"— {SECCIONES[seccion]} —")
             linea = f"{it['n']}. {_linea_fila(filas[it['fila']])} → "
-            if it.get("descartada"):
+            if it.get("ya_cargado"):
+                linea += "ya lo cargaste a mano: no se carga"
+            elif it.get("descartada"):
                 linea += "no se carga"
             elif it["motivo"]:
                 linea += it["motivo"] + _marca(it)
@@ -777,11 +991,21 @@ def texto_propuesta(prop: dict, *, nuevo_ancla: bool) -> str:
                           f"{it['parecidos'][0]}* (y queda con el monto del banco)")
             lineas.append(linea)
 
-    revisar = [it for it in items if it.get("n") and it["clase"] in ("coincide", "devolucion")]
+    revisar = [it for it in items
+               if it.get("n") and it["clase"] in ("coincide", "devolucion", "parte")]
     if revisar:
         lineas.append("\n*Revisá* (si no va, contestá *N no*):")
         for it in revisar:
             f = filas[it["fila"]]
+            if it["clase"] == "parte":
+                principal = next((x for x in items if x["clase"] == "coincide"
+                                  and x.get("grupo") == it["grupo"] and x.get("por") == "suma"),
+                                 None)
+                linea = (f"{it['n']}. {_linea_fila(f)} → es parte de lo que cargaste como "
+                         f"{it['desc']}"
+                         + (f" (junto con el renglón {principal['n']})" if principal else ""))
+                lineas.append(linea)
+                continue
             if it["clase"] == "devolucion":
                 linea = (f"{it['n']}. {_linea_fila(f)} → devolución de {it['desc']}: "
                          "no se carga")
@@ -794,27 +1018,109 @@ def texto_propuesta(prop: dict, *, nuevo_ancla: bool) -> str:
                 if it["por"] == "neto":
                     linea += (" (lo cargaste neto: con las devoluciones de abajo da justo; "
                               "si no, contestá *N no*)")
+                if it["por"] == "suma":
+                    linea += (f" (el banco lo partió en {it['partes']} filas y suman justo; "
+                              "si no, contestá *N no*)")
             if it["arrastre"]:
                 linea += " · ya estaba en el ajuste inicial: lo descuento del ajuste"
             lineas.append(linea)
 
     sobran = de("sobra")
     if sobran:
+        pendientes = [it for it in sobran if _por_decidir(it)]
+        # Con muchos dados por efectivo se muestran resumidos (C): los que hay que
+        # decidir van siempre de a uno, y *ver sobrantes* despliega el resto.
+        dados = [it for it in sobran if it not in pendientes]
+        resumir = len(dados) > MAX_SOBRANTES_A_LA_VISTA and not prop.get("ver_sobrantes")
         lineas.append("\n*Sobran* (los cargaste y no están en el banco):")
         for it in sobran:
+            if resumir and it in dados:
+                continue
             destino = {"efectivo": "efectivo", "tarjeta": "tarjeta (lo trae un resumen)",
-                       None: "sin decidir"}[it["destino"]]
+                       "banco": "pago del banco (ya lo cargaste arriba)",
+                       None: "sin decidir" if _por_decidir(it) else "sin decidir (lo trae un resumen)"
+                       }[it["destino"]]
             lineas.append(f"{it['n']}. {it['desc']} → {destino}")
+        if resumir:
+            lineas.append(f"Y otros {len(dados)} que doy por efectivo (contestá *ver sobrantes* "
+                          "para verlos uno por uno).")
+        if pendientes:
+            lineas.append(f"👉 {len(pendientes)} sin decidir: contestá *efectivo* o *tarjeta* "
+                          "con su número (ej.: *"
+                          f"{pendientes[0]['n']} efectivo*), o *sobrantes efectivo* para todos.")
     if prop.get("esperan"):
         lineas.append(f"({prop['esperan']} gasto(s) de los últimos días esperan al próximo "
                       "extracto.)")
 
-    lineas.append("\n¿Va? Contestá *ok*. Para corregir antes: *2 salidas* · *2 no* · "
-                  "*5 tarjeta* · *cancelar*")
+    if saldo := _linea_saldo(prop):
+        lineas.append("\n" + saldo)
+    lineas.append("\n" + _pie(items))
     return "\n".join(lineas)
 
 
+def efecto_en_saldo(prop: dict) -> int:
+    """Cuánto cambia el saldo de la app (en centavos) si se aplica la propuesta tal como está.
+
+    Franco (1/12/2026): el saldo de la app es el real; conciliar lo que ya tenía cargado
+    a mano no puede moverlo. Cada fila que se carga mueve la app lo mismo que movió la
+    caja; una corrección de monto, la diferencia; la regla del corte, la fila entera; y
+    lo emparejado, lo interno, lo «ya cargado» y los pagos de tarjeta, nada.
+    """
+    filas = prop["filas"]
+    total = 0
+    for it in prop["items"]:
+        if it["clase"] == "falta" and not it.get("descartada"):     # se cargará con su categoría
+            total += filas[it["fila"]]["monto"]
+        elif it["clase"] == "coincide":
+            if it.get("arrastre"):
+                total += filas[it["fila"]]["monto"]
+            if it.get("correccion") and it.get("importe") is not None:
+                dif = it["correccion"] - it["importe"]
+                total += -dif if it["debito"] else dif
+    return total
+
+
+def _linea_saldo(prop: dict) -> Optional[str]:
+    if prop.get("saldo_app") is None:
+        return None
+    antes, cambio = prop["saldo_app"], efecto_en_saldo(prop)
+    if abs(cambio) <= TOLERANCIA:
+        return f"💰 Saldo de la app: {pesos_c(antes)}. Esto no lo cambia ✔"
+    signo = "+" if cambio > 0 else "-"
+    return (f"💰 Saldo de la app: hoy {pesos_c(antes)}, con esto queda {pesos_c(antes + cambio)} "
+            f"({signo}{pesos_c(abs(cambio))}). Si algo ya lo tenías cargado a mano, "
+            "contestá *N ya cargado* para no duplicarlo.")
+
+
+def _por_decidir(it: dict) -> bool:
+    """Un sobrante sin destino que **hay que decidir** (el pago de tarjeta espera su resumen)."""
+    return it["clase"] == "sobra" and it["destino"] is None and (
+        _norm(it.get("motivo") or "") != "pago tarjeta")
+
+
+def _pie(items: list[dict]) -> str:
+    """«¿Va?» con ejemplos hechos con los números de esta propuesta (D, 1/12/2026)."""
+    ejemplos = []
+    falta = next((it for it in items if it["clase"] == "falta" and it.get("n")
+                  and not it.get("descartada")), None)
+    if falta:
+        ejemplos.append(f"*{falta['n']} salidas* (esa categoría) · *{falta['n']} no* (no se carga)")
+    if any(it["clase"] == "sobra" for it in items):
+        s = next(it for it in items if it["clase"] == "sobra")
+        ejemplos.append(f"*{s['n']} tarjeta* · *sobrantes efectivo* (todos los que faltan decidir)")
+    if (e := next((it for it in items if it["clase"] == "esperando" and it.get("n")), None)):
+        ejemplos.append(f"*{e['n']} ya cargado* (el pago de tarjeta que ya cargaste a mano)")
+    pie = "¿Va? Contestá *ok*."
+    if ejemplos:
+        pie += " Para corregir antes: " + " · ".join(ejemplos) + "."
+    return pie + " Para descartar todo: *cancelar*."
+
+
 def _marca(it: dict) -> str:
+    if it.get("origen") == "sugerida":
+        return "  ← sugerido"
+    if it.get("origen") == "reintegro":
+        return "  ← sugerido: devolución de las compras"
     if it.get("cat_tipo") == "parecida":
         return f"  ← ¿quisiste decir? (escribiste «{it['tipeada']}»)"
     if it.get("cat_tipo") == "nueva":
@@ -847,11 +1153,34 @@ def responder(
     dudosa, errores = False, []
     existentes = _motivos(conn, wid)
     for n, que in correcciones:
+        if n == VER_SOBRANTES:
+            prop["ver_sobrantes"] = True
+            continue
+        if n == TODOS_LOS_SOBRANTES:
+            destino = _norm(que)
+            hay = [x for x in items if _por_decidir(x)]
+            for x in hay:
+                x["destino"] = destino
+            if not hay:
+                errores.append("No quedan sobrantes sin decidir")
+            continue
         it = por_n.get(n)
         if it is None:
-            errores.append(f"{n}: ya no está en la propuesta")
+            errores.append(f"No encuentro el renglón {n} en esta propuesta "
+                           f"(va del 1 al {max(por_n) if por_n else 0})")
             continue
         clave = _norm(que)
+        if it["clase"] == "falta" and clave in _YA_CARGADO:
+            it.update(descartada=True, ya_cargado=True)    # lo cargó a mano: no se duplica
+            continue
+        if it["clase"] == "esperando":
+            if clave in _YA_CARGADO:
+                it["clase"] = "cargado_a_mano"
+            else:
+                errores.append(f"{n}: es un pago de tarjeta que espera su resumen. Si ya lo "
+                               f"cargaste a mano, contestá *{n} ya cargado*; si no, dejalo "
+                               "así y mandame el resumen cuando lo tengas")
+            continue
         if clave.startswith("es ") and not clave.removeprefix("es ").lstrip("#").strip().isdigit():
             # «1 es salidas» (11/11/2026) es una categoría, no elegir un candidato.
             que = que.strip()[3:].strip()
@@ -862,18 +1191,21 @@ def responder(
             elif it["clase"] == "sobra":
                 it["destino"] = None
             else:   # deshacer el emparejamiento: pasa a faltar
-                if it.get("por") == "neto":
-                    # Las devoluciones que lo explicaban también pasan a faltar.
+                if it.get("por") in ("neto", "suma") or it["clase"] == "parte":
+                    # Las devoluciones (o las otras filas) que lo explicaban también
+                    # pasan a faltar.
                     for otro in items:
                         if otro is not it and otro.get("grupo") == it["grupo"]:
                             _a_falta(otro, None)
                 _a_falta(it, None)
             continue
         if it["clase"] == "sobra":
-            if clave in {"efectivo", "tarjeta"}:
+            if clave in {"efectivo", "tarjeta", "banco"}:
                 it["destino"] = clave
             else:
-                errores.append(f"{n}: para lo que sobra, contestá *{n} efectivo* o *{n} tarjeta*")
+                errores.append(f"{n}: eso se cargó pero no está en el banco. ¿Fue en efectivo, "
+                               f"con tarjeta o es un pago del banco que ya cargaste arriba? "
+                               f"Contestá *{n} efectivo*, *{n} tarjeta* o *{n} banco*")
             continue
         if clave.startswith("es "):
             cid = clave.removeprefix("es ").lstrip("#").strip()
@@ -888,6 +1220,7 @@ def responder(
                              (cid,)).fetchone()
             importe = _cent(t["pasivos"] or t["ingresos"])
             it.update(clase="coincide", txn=cid, por="monto", desc=opciones[cid],
+                      importe=abs(importe),
                       correccion=abs(fila["monto"]) if abs(fila["monto"]) != abs(importe) else None,
                       arrastre=False, efectivo_id=None, debito=fila["monto"] < 0,
                       devolucion_manual=t["pasivos"] < 0,
@@ -898,6 +1231,11 @@ def responder(
         tipo, nombre = resolver_categoria(que, existentes)
         if it["clase"] != "falta":
             _a_falta(it, None)
+        # Lo que era una sugerencia y Franco corrigió ya no es «sugerido», pero tampoco
+        # aprende la regla: se le pregunta cada vez.
+        if it.get("origen") in ("sugerida", "reintegro"):
+            it["sin_regla"] = True
+            it["origen"] = None
         it.update(motivo=nombre if tipo != "nueva" else " ".join(que.split()).capitalize(),
                   cat_tipo=tipo, tipeada=que, descartada=False)
         dudosa = dudosa or tipo != "exacta"
@@ -912,6 +1250,16 @@ def responder(
         return Resultado(f"Me falta la categoría de: {', '.join(sin_categoria)}. Contestá "
                          f"*{sin_categoria[0]} salidas* (o *{sin_categoria[0]} no* si no va).",
                          "pendiente")
+    sin_decidir = [it for it in items if _por_decidir(it)]
+    if aceptar and sin_decidir:
+        # Un sobrante sin decidir no se aprueba a ciegas (1/12/2026): hay que decir qué fue.
+        lista = "\n".join(f"{it['n']}. {it['desc']}" for it in sin_decidir[:10])
+        mas = f"\n…y {len(sin_decidir) - 10} más." if len(sin_decidir) > 10 else ""
+        return Resultado(
+            f"Antes del ok me falta saber qué fue esto (lo cargaste y no está en el banco):\n"
+            f"{lista}{mas}\n\nContestá *{sin_decidir[0]['n']} efectivo* o "
+            f"*{sin_decidir[0]['n']} tarjeta*, o *sobrantes efectivo* si fueron todos "
+            "en efectivo.", "pendiente")
     if not aceptar or dudosa:
         aviso = "Revisá las marcadas y contestá *ok*.\n\n" if (aceptar and dudosa) else ""
         return Resultado(aviso + texto_propuesta(prop, nuevo_ancla=bool(prop.get("ancla"))),
@@ -948,8 +1296,10 @@ def aplicar(conn: sqlite3.Connection, lote_id: int, prop: dict, *, user_id: int,
             continue
         estado_de[it["fila"]] = {
             "interno": "interna", "esperando": "esperando_resumen", "coincide": "emparejada",
-            "devolucion": "devolucion",
-        }.get(it["clase"], "descartada" if it.get("descartada") else "cargada")
+            "devolucion": "devolucion", "parte": "emparejada",
+            "cargado_a_mano": "cargada_a_mano",
+        }.get(it["clase"], ("cargada_a_mano" if it.get("ya_cargado") else "descartada")
+            if it.get("descartada") else "cargada")
 
     ops: list = []
     if prop.get("ancla"):
@@ -1002,6 +1352,11 @@ def aplicar(conn: sqlite3.Connection, lote_id: int, prop: dict, *, user_id: int,
                     "banco_fila_id": Ref(f"f{it['fila']}"), "rol": "reversion",
                     "creado_en": creado}))
             emparejados += 1
+        elif it["clase"] == "parte":
+            # Otra fila del banco del mismo gasto (la primera lo empareja como «mismo»).
+            ops.append(Insertar("emparejamientos", {
+                "workspace_id": wid, "transaccion_id": it["txn"],
+                "banco_fila_id": Ref(f"f{it['fila']}"), "rol": "suma", "creado_en": creado}))
         elif it["clase"] == "falta" and it["motivo"] and not it.get("descartada"):
             fila = filas[it["fila"]]
             pasivos, ingresos = montos_para(fila["monto"], it["motivo"], grupos.get(it["motivo"]))
@@ -1013,7 +1368,10 @@ def aplicar(conn: sqlite3.Connection, lote_id: int, prop: dict, *, user_id: int,
                 "workspace_id": wid, "transaccion_id": Ref(f"t{k}"),
                 "banco_fila_id": Ref(f"f{it['fila']}"), "rol": "origen", "creado_en": creado}))
             cargados += 1
-            if fila["tratamiento"] in APRENDEN and fila["comercio"]:
+            if (fila["tratamiento"] in APRENDEN and fila["comercio"]
+                    and it.get("origen") not in ("sugerida", "reintegro")
+                    and not it.get("sin_regla")
+                    and not fila["comercio"].upper().startswith(_NO_APRENDER)):
                 reglas[(fila["tipo"], fila["comercio"])] = it["motivo"]
             if fila["tratamiento"] == "desconocido":
                 tipos_nuevos.add(fila["tipo"])
