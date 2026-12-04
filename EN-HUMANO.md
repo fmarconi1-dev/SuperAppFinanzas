@@ -15,7 +15,7 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 **Para qué te sirve.** Dejás el extracto y las tarjetas al día sin que se duplique lo que ya habías cargado a mano.
 
-**Qué sigue.** Desplegás, y después se sube la carga a producción.
+**Qué sigue.** Ya está desplegado y la carga subida a producción (de paso se arregló el script que sube la base, que fallaba por los espacios de la carpeta). En el próximo extracto, a la transferencia de $600.000 contestale *no*.
 
 ---
 

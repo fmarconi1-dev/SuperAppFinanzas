@@ -166,4 +166,4 @@
 ## 2026-12-04 — Conciliación más amable y carga del extracto del 4/12
 - **Autor:** Claude (Sonnet 5.5), con Franco.
 - **Qué:** sumas de filas que el banco partió, sobrantes sin decidir, respuestas por bloques, `N ya cargado`, sugerencias de categoría que no aprenden regla, la propuesta muestra cuánto mueve el saldo y los sobrantes se pueden marcar `banco`. Ensayada sobre una copia la carga del extracto y los dos resúmenes de tarjeta del 4/12.
-- **Estado:** ✅ 1163 tests en verde, commiteado en `main`. Falta el deploy de Franco y subir la carga.
+- **Estado:** ✅ 1163 tests en verde, commiteado en `main`. Desplegado (v58) y carga subida a producción el 4/12; se arregló `scripts/restaurar_backup.ps1` (`fly ssh sftp put` en vez de la shell por pipe).

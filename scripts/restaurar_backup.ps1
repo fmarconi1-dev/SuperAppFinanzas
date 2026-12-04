@@ -101,11 +101,13 @@ if (-not (Test-Path $previo) -or (Get-Item $previo).Length -lt 1024) {
 }
 
 # 4. Subir la copia a un TEMPORAL, no sobre la base viva.
-#    `fly ssh sftp` no tiene subcomando `put`: hay que abrir su shell y
-#    mandarle el comando por la entrada estandar. En PowerShell eso es un pipe
-#    (el `<<<` de bash NO existe aca).
+#    Con `fly ssh sftp put` (4/12/2026): antes se mandaba el `put` a la shell
+#    interactiva por un pipe, que cortaba la ruta en los espacios ("Finanzas
+#    Personales") y no subia nada. `put` nunca pisa un archivo que ya existe,
+#    asi que primero se borra el resto de un intento anterior.
 Write-Host "Subiendo la copia ..."
-"put $Archivo /app/data/restore-pendiente.db" | fly ssh sftp shell -a $App
+fly ssh console -a $App -C "rm -f /app/data/restore-pendiente.db"
+fly ssh sftp put $Archivo /app/data/restore-pendiente.db -a $App
 
 $tam = fly ssh console -a $App -C "stat -c %s /app/data/restore-pendiente.db"
 if (-not $tam -or [int]($tam -replace '\D', '') -lt 1024) {
