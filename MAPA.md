@@ -8,7 +8,7 @@
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-11-19 69b6f30 docs: Balances.gs pegado en Google (19/11) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-04 4ed8936 feat: conciliaciÃ³n mÃ¡s amable (sumas del banco, respuestas por bloques, Â«ya cargadoÂ») y saldo a la vista · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -151,8 +151,8 @@ Rama `main` — ultimo commit: 2026-11-19 69b6f30 docs: Balances.gs pegado en Go
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 48 | 10,843 | **vencida** |
-| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,360 | **vencida** |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 48 | 10,843 | ok |
+| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,360 | ok |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 1,969 | ok |
 | `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 5 | 1,945 | ok |
 | `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 9 | 1,906 | ok |
@@ -212,18 +212,18 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `places\finanzas\views/` → `core/` (11)
 - `places\finanzas\core/` → `core\api/` (8)
 - `scripts\perf/` → `core/` (8)
-- `./` → `core\api/` (5)
 - `./` → `core/` (5)
+- `./` → `core\api/` (5)
 - `scripts/` → `places\finanzas\core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (74 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (49 commits)
-- `ESTADO.md` + `MAPA.md` (49 commits)
-- `EN-HUMANO.md` + `ESTADO.md` (45 commits)
+- `.mapa/mapa.json` + `MAPA.md` (75 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (50 commits)
+- `ESTADO.md` + `MAPA.md` (50 commits)
+- `EN-HUMANO.md` + `ESTADO.md` (46 commits)
 - `BITACORA.md` + `ESTADO.md` (31 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
 - `BITACORA.md` + `EN-HUMANO.md` (25 commits)
@@ -263,7 +263,3 @@ Segun el historial de git. Si vas a cambiar uno, mira el otro.
 - `SIGNUP_CODE` — `core\auth\login.py`
 - `SUPERAPP_API_TOKEN` — `core\api\servidor.py`
 - `SUPERAPP_DEFAULT_WORKSPACE` — `core\api\whatsapp_meta.py`
-
-## Frescura
-
-- Bitacoras vencidas: `places\finanzas\core/`, `tests/`

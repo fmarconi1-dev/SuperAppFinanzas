@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: ea38022d14d9 -->
+<!-- huella: 69095a73e8d3 -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 

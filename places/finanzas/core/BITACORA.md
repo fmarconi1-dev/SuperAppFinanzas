@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: 4394cca4b6f9 -->
+<!-- huella: e3efd80742fb -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
