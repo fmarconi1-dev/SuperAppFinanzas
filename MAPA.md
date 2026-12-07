@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-04 18:44 UTC · 136 archivos · 30,259 LOC -->
+<!-- 2026-12-07 17:52 UTC · 136 archivos · 30,259 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-04 f97e2c1 docs: bitÃ¡coras selladas tras la conciliaciÃ³n del 4/12 · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-04 c528962 fix: restaurar_backup.ps1 sube la base con `fly ssh sftp put` (la ruta con espacios la cortaba) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -220,10 +220,10 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (76 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (50 commits)
-- `ESTADO.md` + `MAPA.md` (50 commits)
-- `EN-HUMANO.md` + `ESTADO.md` (46 commits)
+- `.mapa/mapa.json` + `MAPA.md` (77 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (51 commits)
+- `ESTADO.md` + `MAPA.md` (51 commits)
+- `EN-HUMANO.md` + `ESTADO.md` (47 commits)
 - `BITACORA.md` + `ESTADO.md` (31 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
 - `BITACORA.md` + `EN-HUMANO.md` (25 commits)
