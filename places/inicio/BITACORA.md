@@ -1,6 +1,6 @@
 # places/inicio/
 
-<!-- huella: 027f980434f7 -->
+<!-- huella: 1373149023ce -->
 
 Resumen: Lugar Inicio — la pantalla principal de Secretario (Fase C, ADR-0008): saludo, **saldo de la cuenta** en grande, gastos/ingresos/movimientos del mes contra el mismo período del anterior, la semana y las tareas de Google (con tilde para completarlas), últimos movimientos y estado del Secretario.
 
@@ -12,6 +12,8 @@ Resumen: Lugar Inicio — la pantalla principal de Secretario (Fase C, ADR-0008)
 - la variación contra el mes anterior parece mal → `core/resumen.py` (`resumen_del_mes`: compara contra el **mismo período**, del 1 al día de hoy)
 
 ## Trampas
+
+- **La agenda y la línea del Secretario son de Franco** (su Google, su cola de briefings): se muestran solo si `vinculos.es_duenio(current_username)` (ADR-0013). Sin `SUPERAPP_DEFAULT_USER` (la PC) todos son dueño.
 
 - **Comparar contra el mismo período, no contra el mes entero:** el 17/10, octubre lleva 17 días y septiembre tuvo 30. Contra septiembre completo, siempre parecería que se gasta menos. `totales_mes(..., hasta_dia=)` corta el mes.
 - **El delta de `st.metric` va con "-" ASCII**, no con el "−" tipográfico: Streamlit decide la flecha y el color por el primer carácter, y con "−" pintaba una baja como suba.
@@ -26,6 +28,8 @@ Resumen: Lugar Inicio — la pantalla principal de Secretario (Fase C, ADR-0008)
 - `AppTest.from_function` corre la función como un script aparte: no ve variables de afuera. Los datos de prueba viajan por `session_state` (ver `tests/test_inicio.py`).
 
 ## Estado
+
+- **14/12/2026 (ADR-0013, sin desplegar):** otra persona con cuenta ya no ve la agenda de Google de Franco ni puede tildar sus tareas; ve su saldo, su mes y sus movimientos.
 
 - **21/10/2026 (rendimiento, frente 3):** caché por versión de la base para saldo, mes y últimos movimientos. Un click sin cambios: ~80 ms → ~17 ms (`docs/perf/FRENTE-3-CACHE.md`).
 - **18/10/2026 (correcciones de Franco tras verlo publicado):** el número grande es el **saldo de la cuenta** (`rs.saldo_cuenta` = `metrics.saldo_cuenta_corriente`, el mismo del Dashboard), solo en su bloque; debajo, gastos, ingresos y movimientos del mes. Se fue "Ingresos − gastos". Sin marco doble (los contenedores no llevan borde; el acento violeta va en la tarjeta del saldo). Mirado en el navegador local (escritorio y 375 px) con una base de prueba.

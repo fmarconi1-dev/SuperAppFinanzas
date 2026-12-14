@@ -9,6 +9,21 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 ---
 
+## 14 de diciembre de 2026 — Un Secretario para alguien de la familia
+
+**Qué se hizo.**
+- **Otra persona puede tener su propio Secretario de gastos**, usando tu mismo número del Secretario y tu mismo servidor. Ella crea su cuenta en la web con el código de invitación. Vos le habilitás el WhatsApp con un comando, que es como darle una llave a su número.
+- **Lo de ella y lo tuyo no se mezclan nunca.** Si ella deja un gasto esperando su *sí* y vos contestás *sí*, no pasa nada. Su *deshacer* no borra lo tuyo. Sus mensajes no te despiertan los briefings guardados.
+- **Ella tiene la versión simple:** cargar gastos (uno o varios), *resumen* y *deshacer*. Agenda, balances, conciliación, fotos y Gemini le contestan que no están habilitados, y nada de tu Google ni de tu Gemini le llega.
+- **Sus categorías arrancan vacías.** Cuando usa una nueva, el Secretario le pregunta antes de crearla. Queda como gasto variable (o ingreso, si llevaba +), así su *resumen* no le muestra $0.
+- **En la web,** el Inicio ya no le muestra tu agenda ni tus tareas a nadie más que a vos.
+
+**Para qué te sirve.** Le das a tu familiar lo mismo que usás vos para los gastos, sin que tenga que instalar nada y sin pagar un peso más.
+
+**Qué sigue.** Publicar el cambio (backup, push y deploy) y seguir el paso a paso de `docs/SUMAR-UNA-PERSONA.md`. Tenés que cargar su número en el panel de Meta (con el 9) y correr el comando que la vincula. El espacio compartido de la familia ya existe en la web, por si algún día lo quieren usar.
+
+---
+
 ## 4 de diciembre de 2026 — Conciliación lista para subir
 
 **Qué se hizo.** A lo del 1/12 se le sumó una respuesta más: *N banco*, para un gasto tuyo que salió de la cuenta pero no coincide renglón a renglón. Con el extracto del 4/12 y los dos resúmenes de tarjeta se ensayó la carga completa sobre una copia de la base.

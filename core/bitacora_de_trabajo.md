@@ -68,3 +68,9 @@
 - **Qué:** M25, índice `(workspace_id, fecha, id)` en `transacciones`.
 - **Por qué:** cada lectura ordenada por fecha armaba un B-tree temporal.
 - **Estado:** ✅ 999 passed, 0 skipped. Sin commitear ni desplegar.
+
+## 2026-12-14 — Otros números de WhatsApp en modo básico (ADR-0013)
+- **Autor:** Claude (Opus 5.5), con Franco.
+- **Qué:** M26 `whatsapp_vinculos`; `core/api/vinculos.py`; el servidor decide por remitente (Franco, vinculado o desconocido) y cada trabajo lleva su workspace; el prefijo del estado del canal vive en `context.py`; `scripts/vincular_whatsapp.py`.
+- **Por qué:** una familiar de Franco va a tener su propio Secretario de gastos dentro del sistema de Franco, sin cruzarse con lo de él.
+- **Estado:** 🟡 en `main`, sin desplegar. Suite: 1198 passed, 1 failed (`test_scripts_backup`, rojo desde el 4/12, ajeno a esto).

@@ -1,6 +1,6 @@
 # core/api/
 
-<!-- huella: 7d85ebfb9413 -->
+<!-- huella: e36c19ac5fa9 -->
 
 Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla).
 
@@ -17,10 +17,13 @@ Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webh
 - la lista de balances del domingo no llegó, llegó dos veces o "no pude traer el calendario" → `servidor._post_balances` (`POST /api/balances`: un `id` repetido no rearma; Nasdaq caído = 503 para que el Apps Script reintente) y `balances_fuentes.py` (Nasdaq y Wikipedia, `CalendarioNoDisponible` / `ListaNoDisponible`)
 - el resumen del día de los balances con `s/d` en la rueda o el posmercado → `balances_fuentes.cierres` / `ultimo_del_posmercado` (Yahoo; el motivo va en el texto)
 - "¿Nasdaq, Wikipedia y Yahoo contestan desde Fly?" → `scripts/probar_fuentes_balances.py` (`fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_fuentes_balances.py"`; no escribe nada)
+- otra persona con su propio Secretario (ADR-0013): un número vinculado que no contesta, se ignora o le carga a quien no es → `servidor.recibir` (dueño / vínculo / desconocido) y `vinculos.py` (`buscar` exige ser miembro del workspace; `vincular` lo corre solo `scripts/vincular_whatsapp.py`); la agenda del Inicio solo para el dueño → `vinculos.es_duenio`
 - qué variables de entorno hacen falta → `ConfigWhatsApp.desde_entorno` (y `.env.example`)
 - la interpretación del texto (montos, categorías, `resumen`, `deshacer`) → **no es acá**: `places/finanzas/core/comandos.py`
 
 ## Trampas
+
+- **Dos remitentes, nunca cruzados (ADR-0013).** El número de Franco (`WHATSAPP_NUMERO_AUTORIZADO`) es el único que actualiza `ultimo_entrante` y dispara `entregar_pendientes`: si un mensaje de otra persona lo hiciera, los briefings de Franco saldrían con su ventana cerrada. El workspace del trabajo sale del **remitente** (`_Trabajo.workspace_id`), no de `cfg.workspace_id`. A los vinculados, un archivo ni se baja (`SOLO_TEXTO_BASICO`). Sin `procesar_basico` inyectado, los vinculados se ignoran como desconocidos.
 
 - **`gemini.py` hace dos cosas con el mismo pedido** (`_generar`): leer fotos (`extraer_filas`) y traducir mensajes (`traducir`, Fase E). La salida siempre es JSON con esquema cerrado; un `tipo` que no está en el esquema es `GeminiNoDisponible`, nunca "no entendí".
 - **`core/` no importa `places/`.** La lógica de los comandos llega inyectada (`procesar`) desde `api.py`. Así el canal es intercambiable (plan B: Telegram) y no se arma un ciclo.
@@ -45,6 +48,8 @@ Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webh
 - Los estados `failed` que manda Meta se loguean con el código: ahí aparecería tarde un 131042 (pago) o un 131047 (ventana cerrada).
 
 ## Estado
+
+- **14/12/2026 (ADR-0013, sin desplegar):** otros números en modo básico. `vinculos.py` (tabla `whatsapp_vinculos`, M26), `servidor.recibir` decide por remitente, `_Trabajo` lleva `workspace_id` y `duenio`, `procesar_basico` inyectado desde `api.py`, política de privacidad "personal y familiar". Tests: `tests/test_secretario_basico.py`.
 
 - **21/10/2026 (balances, paso 4, sin desplegar):** `balances_fuentes.cierres` y `ultimo_del_posmercado` (Yahoo `chart`: cierres oficiales con `interval=1d`; el posmercado con `interval=5m&includePrePost=true`, filtrado por la ventana `post` **de ese día** de `meta.tradingPeriods`). `POST /api/balances` acepta `accion: resumen` y lo encola como `balances_resumen`. Tests: `tests/test_balances_fuentes.py` (un Yahoo de mentira) y `tests/test_balances.py`.
 - **21/10/2026 (balances, paso 3, sin desplegar):** `ClienteAgenda.agendar_balances` / `borrar_balances` (acciones nuevas de `Codigo.gs`, sin `id_solicitud`: la clave del evento lo reemplaza) y `balances_fuentes.fecha_anunciada` (la ficha de Nasdaq de cada empresa: estimada o confirmada, y el momento). Tests: `tests/test_agenda_whatsapp.py::test_agendar_y_borrar_balances`, `tests/test_balances_fuentes.py`.

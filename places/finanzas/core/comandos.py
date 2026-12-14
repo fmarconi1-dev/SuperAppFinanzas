@@ -36,6 +36,7 @@ from zoneinfo import ZoneInfo
 
 from core.api.archivos import ArchivoRecibido
 from core.api.google import AgendaNoDisponible, AgendaRechazo
+from core.context import marcar_estado_del_canal, prefijo_estado_del_canal, soltar_estado_del_canal
 from core.db import backup_db
 from core.workspaces import resolve_workspace_id
 from places.finanzas.core import agenda as ag
@@ -99,6 +100,7 @@ AYUDA = (
 #: "va" (Franco, 2/11/2026: contestó *va* a una propuesta y se rechazó).
 SI = {"si", "sí", "s", "dale", "ok", "okay", "yes", "correcto", "listo", "va"}
 NO = {"no", "n", "nop", "cancelar", "cancela"}
+DESHACER = {"deshacer", "borrar ultimo", "borra ultimo"}
 
 
 @dataclass
@@ -389,8 +391,17 @@ def resolver_categoria(tipeada: str, existentes: list[str]) -> tuple[str, Option
 # Estado del canal (pendiente)
 # ---------------------------------------------------------------------------
 
+def _clave_estado(clave: str) -> str:
+    """La clave de `whatsapp_estado` de quien está escribiendo. Para Franco, la de
+    siempre (`pendiente`, `modo_gemini`); para otra persona en modo básico, con
+    su prefijo `u<user_id>:` (ADR-0013). Sin esto, el *sí* de uno confirmaría el
+    gasto que el otro dejó esperando."""
+    return prefijo_estado_del_canal() + clave
+
+
 def _leer_estado(conn: sqlite3.Connection, clave: str) -> Optional[str]:
-    row = conn.execute("SELECT valor FROM whatsapp_estado WHERE clave = ?", (clave,)).fetchone()
+    row = conn.execute("SELECT valor FROM whatsapp_estado WHERE clave = ?",
+                       (_clave_estado(clave),)).fetchone()
     return row["valor"] if row else None
 
 
@@ -399,12 +410,16 @@ def guardar_estado(conn: sqlite3.Connection, clave: str, valor: str, ahora: date
         "INSERT INTO whatsapp_estado (clave, valor, actualizado_en) VALUES (?, ?, ?) "
         "ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, "
         "actualizado_en = excluded.actualizado_en",
-        (clave, valor, ahora.isoformat()),
+        (_clave_estado(clave), valor, ahora.isoformat()),
     )
 
 
+def _borrar_estado(conn: sqlite3.Connection, clave: str) -> None:
+    conn.execute("DELETE FROM whatsapp_estado WHERE clave = ?", (_clave_estado(clave),))
+
+
 def _borrar_pendiente(conn: sqlite3.Connection) -> None:
-    conn.execute("DELETE FROM whatsapp_estado WHERE clave = 'pendiente'")
+    _borrar_estado(conn, "pendiente")
 
 
 def _leer_pendiente(conn: sqlite3.Connection, ahora: datetime) -> Optional[dict]:
@@ -461,6 +476,7 @@ def procesar(
     cotizador: Optional[Any] = None,
     fuentes_balances: Optional[Any] = None,
     traductor: Optional[Any] = None,
+    basico: bool = False,
 ) -> Respuesta:
     """Interpreta un mensaje de Franco y, si corresponde, escribe en la base.
 
@@ -474,8 +490,14 @@ def procesar(
     `traductor` es el cliente de Gemini (`core.api.gemini.ClienteGemini`), o
     None: lo que el parser no entiende se le pide traducido a la gramática
     (`lenguaje.py`, ADR-0012) y corre solo con el *sí* de Franco.
+    `basico=True` es otra persona con su propio Secretario (ADR-0013): solo
+    gastos, `resumen`, `deshacer` y `ayuda`, sin agenda, balances, saldos ni
+    Gemini (`_procesar_basico`); lo demás que llegue inyectado se ignora.
     """
     ahora = ahora or ahora_ar()
+    if basico:
+        return _procesar_basico(conn, texto, user_id=user_id, ahora=ahora,
+                                id_mensaje=id_mensaje)
 
     def ejecutar(orden: str) -> Respuesta:
         # Una orden ya traducida (o confirmada) corre sin traductor: nunca en bucle.
@@ -538,7 +560,7 @@ def _leer_modo_gemini(conn: sqlite3.Connection, ahora: datetime) -> Optional[dic
         return None
     modo = json.loads(crudo)
     if ahora - datetime.fromisoformat(modo["ultimo"]) > VIGENCIA_MODO_GEMINI:
-        conn.execute("DELETE FROM whatsapp_estado WHERE clave = 'modo_gemini'")
+        _borrar_estado(conn, "modo_gemini")
         return None
     return modo
 
@@ -554,7 +576,7 @@ def _recordar_charla(conn: sqlite3.Connection, modo: dict, mensaje: str, respues
 def _modo_gemini(conn: sqlite3.Connection, *, prender: bool, disponible: bool,
                  ahora: datetime) -> Respuesta:
     if not prender:
-        conn.execute("DELETE FROM whatsapp_estado WHERE clave = 'modo_gemini'")
+        _borrar_estado(conn, "modo_gemini")
         return Respuesta("🤖 Listo, apagué Gemini. Sigo con el formato de siempre (y si no "
                          "entiendo algo, le pregunto solo).", "consulta")
     if not disponible:
@@ -569,6 +591,150 @@ def _modo_gemini(conn: sqlite3.Connection, *, prender: bool, disponible: bool,
         "  • «el de la ferretería es compras»\n"
         "Todo lo que cambie algo te lo muestro antes y espero tu *sí*. "
         "*chau gemini* lo apaga (o solo, a los 30 minutos sin mensajes).", "consulta")
+
+
+# ---------------------------------------------------------------------------
+# Modo básico (ADR-0013): otra persona con su propio Secretario
+# ---------------------------------------------------------------------------
+
+AYUDA_BASICA = (
+    "*Cómo cargar*\n"
+    "monto, categoría[, comentario]\n"
+    "  • 2500, super\n"
+    "  • 13/10, 18.000, nafta, YPF ruta 2\n"
+    "  • ayer; 4500 | farmacia\n"
+    "  • +350000, sueldo  (el + es ingreso)\n"
+    "Montos: 25.000 · 2500,50 · $25.000 · 25k\n"
+    "Cuentas: 100-50 · 3x2.500 · 12.000/3 · 1500+800\n"
+    "Fechas: hoy · ayer · 13/10 · 13/10/2026\n"
+    "Varios gastos: uno por renglón en el mismo mensaje; te los muestro\n"
+    "  y los cargo todos juntos con tu *ok*\n"
+    "Una categoría nueva te la pregunto antes de crearla. Queda como gasto\n"
+    "  variable (o como ingreso, si llevaba +); la cambiás en la web, en\n"
+    "  Finanzas → Configuración.\n\n"
+    "*Comandos*\n"
+    "  • resumen — gastos e ingresos del mes\n"
+    "  • deshacer — borra lo último que cargaste por acá (si fueron\n"
+    "    varios juntos, los borra a todos)\n"
+    "  • ayuda — este mensaje"
+)
+NO_HABILITADO = ("Eso todavía no está habilitado para vos: por ahora cargo gastos e "
+                 "ingresos, te doy el *resumen* y puedo *deshacer*. Mandá *ayuda* para ver "
+                 "cómo.")
+
+
+def _procesar_basico(conn: sqlite3.Connection, texto: str, *, user_id: int, ahora: datetime,
+                     id_mensaje: Optional[str]) -> Respuesta:
+    """Modo básico: **lista de lo permitido**, no el parser de Franco con cosas apagadas.
+
+    Lo que no está acá contesta `NO_HABILITADO` sin escribir nada. Su estado
+    (`pendiente`) va con su propio prefijo, y lo nuevo que carga queda con
+    categoría (`_categorizar_lo_nuevo`) para que su `resumen` no dé $0.
+    """
+    marca = marcar_estado_del_canal(f"u{user_id}:")
+    try:
+        r = _interpretar_basico(conn, texto, user_id=user_id, ahora=ahora, id_mensaje=id_mensaje)
+    finally:
+        soltar_estado_del_canal(marca)
+    if r.resultado in ("cargado", "lote"):
+        _categorizar_lo_nuevo(conn, user_id)
+    return r
+
+
+def _interpretar_basico(conn: sqlite3.Connection, texto: str, *, user_id: int,
+                        ahora: datetime, id_mensaje: Optional[str]) -> Respuesta:
+    hoy = ahora.astimezone(ZONA).date()
+    limpio = (texto or "").strip()
+    clave = normalizar(limpio).strip(" .!¡?¿")
+
+    pendiente = _leer_pendiente(conn, ahora)
+    if pendiente and pendiente.get("tipo") != "traduccion" and (clave in SI or clave in NO):
+        return _responder_pendiente(conn, pendiente, clave in SI, user_id, hoy, ahora)
+    if pendiente:
+        _borrar_pendiente(conn)
+
+    wid = resolve_workspace_id(conn, user_id)
+    lote = lotes.vigente(conn, workspace_id=wid, ahora=ahora)
+    # Solo la propuesta de varios gastos: las demás (extracto, resumen, foto,
+    # saldos) no se le pueden armar en este modo.
+    if lote and lote.propuesta.get("tipo") is None and (
+            respuesta_lote := _leer_respuesta_lote(limpio, _cantidad(lote.propuesta))):
+        return _responder_lote(conn, lote, respuesta_lote, user_id, ahora, hoy)
+
+    if not limpio:
+        return Respuesta("No recibí texto. Mandá *ayuda* para ver cómo cargar.", "rechazado")
+    if clave in {"ayuda", "help", "comandos", "hola"}:
+        return Respuesta(AYUDA_BASICA, "consulta")
+    if clave in {"resumen", "saldo"}:
+        return Respuesta(resumen_mes(conn, user_id=user_id, hoy=hoy, con_saldo=False),
+                         "consulta")
+    if clave in DESHACER:
+        return deshacer(conn, user_id=user_id, ahora=ahora, id_mensaje=id_mensaje)
+    if clave in SI or clave in NO:
+        return Respuesta("No tengo nada pendiente de confirmar.", "rechazado")
+    if _no_habilitado(limpio, clave, hoy):
+        return Respuesta(NO_HABILITADO, "rechazado")
+
+    renglones = [r.strip() for r in limpio.splitlines() if r.strip()]
+    if len(renglones) >= 2 and _RE_EMPIEZA_COMO_GASTO.match(renglones[0]):
+        return _proponer_varios(conn, renglones, user_id, wid, ahora, hoy)
+    try:
+        g = parsear_gasto(limpio, hoy)
+    except EntradaInvalida as e:
+        return Respuesta(f"⚠️ {e}\n\nMandá *ayuda* para ver los formatos.", "rechazado")
+    return _cargar_gasto(conn, g, user_id, ahora, hoy)
+
+
+def _no_habilitado(limpio: str, clave: str, hoy: date) -> bool:
+    """¿Es una orden de Franco (agenda, balances, saldos, Gemini, correcciones)?
+
+    Se mira **antes** de leerlo como gasto, en el mismo orden que el parser de
+    Franco: si no, «fima 500 efectivo 20» se tomaría por un gasto raro.
+    """
+    if (_RE_COMANDO_AGENDA.match(limpio) or _RE_DOLAR.match(limpio)
+            or clave in {"agenda", "semana", "balances"} or clave.startswith("balances ")
+            or clave in ACTIVAR_GEMINI or clave in APAGAR_GEMINI):
+        return True
+    from places.finanzas.core import ediciones  # diferido: ediciones usa este módulo
+
+    try:
+        if ediciones.parsear(limpio, hoy) is not None or saldos.parsear(limpio, hoy):
+            return True
+    except EntradaInvalida:
+        return True  # parecía una de esas órdenes, mal escrita
+    return False
+
+
+def _categorizar_lo_nuevo(conn: sqlite3.Connection, user_id: int) -> None:
+    """Modo básico: lo que quedó «Sin categorizar» pasa a Gasto Variable o a Ingreso.
+
+    Una categoría nueva entra «Sin categorizar» (`insertar_sin_backup`), y la
+    fórmula de gastos la deja afuera: su `resumen` mostraba $0. Gasto Variable
+    si alguna vez fue un gasto; Ingreso si solo entró como ingreso. Lo que ya
+    tiene grupo (el que haya elegido en la web) no se toca.
+    """
+    wid = resolve_workspace_id(conn, user_id)
+    filas = conn.execute(
+        "SELECT t.motivo, MAX(COALESCE(t.pasivos, 0)) AS pasivos, "
+        "       MAX(c.motivo IS NOT NULL) AS tiene_fila "
+        "FROM transacciones t LEFT JOIN categorias c "
+        "  ON c.workspace_id = t.workspace_id AND c.motivo = t.motivo "
+        "WHERE t.workspace_id = ? AND t.motivo IS NOT NULL AND t.motivo != 'Caja' "
+        "  AND (c.motivo IS NULL OR c.grupo = 'Sin categorizar') "
+        "GROUP BY t.motivo",
+        (wid,),
+    ).fetchall()
+    for f in filas:
+        grupo = "Gasto Variable" if f["pasivos"] > 0 else "Ingreso"
+        if f["tiene_fila"]:
+            conn.execute("UPDATE categorias SET grupo = ? WHERE workspace_id = ? AND motivo = ?",
+                         (grupo, wid, f["motivo"]))
+        else:
+            conn.execute(
+                "INSERT INTO categorias (motivo, grupo, subcategoria, user_id, workspace_id) "
+                "VALUES (?, ?, NULL, ?, ?)",
+                (f["motivo"], grupo, user_id, wid),
+            )
 
 
 def _interpretar(
@@ -649,8 +815,9 @@ def _interpretar(
         return Respuesta(AYUDA, "consulta")
     if clave in {"resumen", "saldo"}:
         return Respuesta(resumen_mes(conn, user_id=user_id, hoy=hoy), "consulta")
-    if clave in {"deshacer", "borrar ultimo", "borra ultimo"}:
-        return deshacer(conn, user_id=user_id, ahora=ahora, agenda=agenda)
+    if clave in DESHACER:
+        return deshacer(conn, user_id=user_id, ahora=ahora, agenda=agenda,
+                        id_mensaje=id_mensaje)
     if clave in SI or clave in NO:
         return Respuesta("No tengo nada pendiente de confirmar.", "rechazado")
     if m := _RE_COMANDO_AGENDA.match(limpio):
@@ -1282,19 +1449,30 @@ def _responder_pendiente(
 
 
 def deshacer(conn: sqlite3.Connection, *, user_id: int, ahora: datetime,
-             agenda: Optional[Any] = None) -> Respuesta:
+             agenda: Optional[Any] = None, id_mensaje: Optional[str] = None) -> Respuesta:
     """Deshace **lo último** cargado por WhatsApp en las últimas 24 h.
 
     Lo último puede ser un gasto suelto, un lote (varios gastos confirmados
     juntos: se deshace entero) o una tanda de balances agendados en Google (se
     borran del Calendar; `agenda` es el cliente). Se comparan fechas, no textos.
+
+    Un gasto suelto se busca **entre los mensajes de quien escribe** (el
+    remitente del `id_mensaje`): con dos personas en el canal (ADR-0013), el
+    *deshacer* de una no puede tocar lo de la otra. Los lotes y las tandas ya
+    son por workspace.
     """
     desde = ahora - VENTANA_DESHACER
+    remitente = None
+    if id_mensaje:
+        fila = conn.execute("SELECT remitente FROM whatsapp_mensajes WHERE wamid = ?",
+                            (id_mensaje,)).fetchone()
+        remitente = fila["remitente"] if fila else None
     row = conn.execute(
         "SELECT wamid, transaccion_id, recibido_en FROM whatsapp_mensajes "
         "WHERE transaccion_id IS NOT NULL AND resultado = 'cargado' AND recibido_en >= ? "
+        "AND (? IS NULL OR remitente = ?) "
         "ORDER BY recibido_en DESC LIMIT 1",
-        (desde.isoformat(),),
+        (desde.isoformat(), remitente, remitente),
     ).fetchone()
     wid = resolve_workspace_id(conn, user_id)
     ultimo_lote = lotes.ultimo_aplicado(conn, workspace_id=wid, desde=desde)
@@ -1473,8 +1651,13 @@ def _linea_saldo(conn: sqlite3.Connection, user_id: int) -> str:
     return linea
 
 
-def resumen_mes(conn: sqlite3.Connection, *, user_id: int, hoy: date) -> str:
-    """Respuesta al comando `resumen`: totales del mes + últimos 5 movimientos."""
+def resumen_mes(conn: sqlite3.Connection, *, user_id: int, hoy: date,
+                con_saldo: bool = True) -> str:
+    """Respuesta al comando `resumen`: totales del mes + últimos 5 movimientos.
+
+    `con_saldo=False` (modo básico, ADR-0013): sin la línea de «caja, FIMA y
+    efectivo», que es la cuenta de Franco.
+    """
     titulo = f"*📊 {hoy:%m/%Y}*"
     t = totales_mes(conn, user_id=user_id, hoy=hoy)
     if t is None:
@@ -1488,7 +1671,8 @@ def resumen_mes(conn: sqlite3.Connection, *, user_id: int, hoy: date) -> str:
     ]
     if t.sin_categorizar:
         lineas.append(f"Sin categorizar: {pesos(t.sin_categorizar)} (asignales grupo en Configuración)")
-    lineas.append(_linea_saldo(conn, user_id))
+    if con_saldo:
+        lineas.append(_linea_saldo(conn, user_id))
 
     ultimas = list_recent(conn, 5, user_id=user_id)
     if ultimas:

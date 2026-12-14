@@ -27,7 +27,7 @@ Contexto operativo para cualquier Claude (u otro agente) que trabaje acá. Resum
 - 🧮 Portar lógica del Excel exige test de reconciliación fila-a-fila contra el Excel.
 - 🧠 Nada de cómputo pesado en el servidor web (la regla nació con el scoring, que se calculaba en batch; el scoring se retiró el 5/8/2026, ADR-0002).
 - 🚫 No prometer "tiempo real" de mercado ARG sin fuente confiable resuelta.
-- 🚫 Multiusuario/SaaS: recién en Fase 8, opcional.
+- 🚫 Multiusuario/SaaS: recién en Fase 8, opcional. (Excepción acordada, ADR-0013: personas de la familia habilitadas a mano por Franco, en modo básico. No es un SaaS: no abrir registro ni planes.)
 - 🕳️ `except Exception: return <vacío>` está prohibido: una fuente caída se nombra con su propia excepción (el patrón era `FuenteNoDisponible`, en el historial de git desde ADR-0007), una base sin migración es `es_tabla_faltante()` (`core/db.py`), y todo lo demás se deja ver. "No contestó" ≠ "no existe" (trampas 16 y 36).
 - ✍️ Documentación y commits en español.
 

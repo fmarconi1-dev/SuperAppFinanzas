@@ -19,6 +19,19 @@ Qué se hizo, cuándo y **por qué**, a nivel proyecto. Una entrada por sesión 
 
 ---
 
+## 2026-12-14 — Un Secretario para otra persona (ADR-0013)
+
+- **Pedido de Franco:** que una familiar tenga su propio Secretario, sobre todo para gastos, sin instalar nada. Decidió que viva en su sistema (mismo Fly y número de prueba), solo con gastos básicos, con las categorías vacías, y que ella cree su cuenta.
+- **Lo que hubo que separar:** la base y la web ya eran por workspace, pero el bot daba por hecho que quien escribe es Franco. El estado del canal era global, `deshacer` buscaba entre todos los mensajes, cualquier mensaje abría su ventana de 24 h y el workspace salía de la config. Además, el Inicio le mostraba la agenda de Franco a cualquier usuario.
+- **Cómo quedó:**
+  - M26 `whatsapp_vinculos`; los vínculos los escribe solo `scripts/vincular_whatsapp.py`.
+  - El modo básico es una lista de lo permitido.
+  - 32 tests prueban que no se cruzan.
+  - Paso a paso en `docs/SUMAR-UNA-PERSONA.md`.
+- **Suite:** 1198 passed, 1 failed (`test_scripts_backup`, rojo desde el 4/12, ajeno). Sin desplegar.
+
+---
+
 ## 2026-11-03 — Cierres (Fase D, balances) y Fase E paso 1: lenguaje natural (ADR-0012)
 
 - **Fase D cerrada:** Franco hizo la prueba real de punta a punta. El 2/11 su respuesta a la conciliación como lista numerada (`1. Compras`) se rechazó entera; se arregló en la gramática (`04cdfa7`).

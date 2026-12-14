@@ -22,6 +22,7 @@ from typing import Optional
 import streamlit as st
 
 from core.api.google import AgendaNoDisponible, AgendaRechazo, ClienteAgenda
+from core.api.vinculos import es_duenio
 from core.context import get_current_workspace_id, set_current_user_id, set_current_workspace_id
 from core.db import connect, get_db_path, version_datos
 from places.finanzas import home as finanzas_home
@@ -260,6 +261,10 @@ def render() -> None:
     else:
         _render_mes(r)
 
-    agenda_ok = _render_agenda(hoy)
+    # La agenda y la cola del Secretario son de Franco (su Google, sus briefings):
+    # a otra persona de la app no se le muestran (ADR-0013).
+    duenio = es_duenio(st.session_state.get("current_username"))
+    agenda_ok = _render_agenda(hoy) if duenio else None
     _render_movimientos(filas)
-    _render_estado(agenda_ok)
+    if duenio:
+        _render_estado(agenda_ok)

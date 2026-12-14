@@ -30,6 +30,12 @@ def _procesar(conn, texto: str, user_id: int, id_mensaje: Optional[str] = None):
                     fuentes_balances=balances_fuentes, traductor=_traductor())
 
 
+def _procesar_basico(conn, texto: str, user_id: int, id_mensaje: Optional[str] = None):
+    # Otra persona con su propio Secretario (ADR-0013). A propósito **sin** agenda,
+    # Gemini, cotizador ni balances: nada de lo de Franco le llega, ni su Google.
+    return procesar(conn, texto, user_id=user_id, id_mensaje=id_mensaje, basico=True)
+
+
 def _traductor() -> Optional[ClienteGemini]:
     # Lenguaje natural (ADR-0012): apagado hasta probarlo con frases reales
     # (paso 2 del plan). Se prende con LENGUAJE_NATURAL=1 y necesita GEMINI_API_KEY.
@@ -80,7 +86,8 @@ def main() -> None:
     host = os.environ.get("API_HOST", "127.0.0.1")
     puerto = int(os.environ.get("API_PORT", "8000"))
     servidor = crear_servidor(host, puerto, procesar=_procesar, componer=_componer,
-                              procesar_archivo=_procesar_archivo, balances=_balances)
+                              procesar_archivo=_procesar_archivo, balances=_balances,
+                              procesar_basico=_procesar_basico)
     logging.getLogger("superapp.api").info("Escuchando en %s:%s", host, puerto)
     servidor.serve_forever()
 

@@ -13,7 +13,10 @@ Escucha en ``127.0.0.1:8000``; nginx le pasa todo lo que empieza con
 **Flujo de un mensaje** (el orden importa):
 
 1. Se verifica la firma sobre el cuerpo crudo. Si no coincide → 401.
-2. Remitente distinto del autorizado → se ignora (se loguea enmascarado).
+2. Remitente: el número de Franco (`WHATSAPP_NUMERO_AUTORIZADO`) va con el
+   flujo completo; un número vinculado a otra persona (`whatsapp_vinculos`,
+   ADR-0013) va en modo básico, con **su** usuario y **su** workspace;
+   cualquier otro se ignora (se loguea enmascarado, sin guardar el texto).
 3. Dedupe: ``INSERT OR IGNORE`` del wamid. Meta reintenta hasta 7 días si no
    recibe 200 a tiempo, y un arranque en frío de Fly alcanza para eso.
 4. Se responde 200 **enseguida** y el mensaje va a una cola con **un solo**
@@ -27,7 +30,8 @@ Escucha en ``127.0.0.1:8000``; nginx le pasa todo lo que empieza con
 briefings) solo es gratis dentro de la ventana de 24 h desde el último mensaje
 de Franco. Si la ventana está abierta sale en el momento; si no, queda en
 ``whatsapp_salientes`` y sale apenas Franco escribe, antes de contestarle.
-No hay un camino pago (ADR-0008).
+No hay un camino pago (ADR-0008). **Solo los mensajes de Franco** abren su
+ventana y destraban la cola: los de otra persona no la tocan (ADR-0013).
 
 **Archivos (Fase D, paso 3):** un documento o una foto se baja de Meta
 **primero** (la URL vence en minutos), a memoria y nunca a disco; se reconoce
@@ -56,6 +60,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import parse_qsl, urlsplit
 from zoneinfo import ZoneInfo
 
+from core.api import vinculos
 from core.api import whatsapp_meta as wa
 from core.api.archivos import ArchivoRecibido, tipo_de_contenido
 from core.api.balances_fuentes import CalendarioNoDisponible
@@ -74,10 +79,11 @@ PRIVACIDAD_HTML = """<!doctype html>
 <title>Política de privacidad — SuperApp</title></head>
 <body style="font-family:sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;line-height:1.5">
 <h1>Política de privacidad</h1>
-<p>Esta aplicación es de uso personal. Su único usuario es su dueño.</p>
-<p>Los mensajes de WhatsApp que recibe vienen solo del número autorizado por el
-dueño. Se usan para registrar sus gastos, ingresos y consultas en su propia
-base de datos, y no se comparten con terceros.</p>
+<p>Esta aplicación es de uso personal y familiar. La usan su dueño y las
+personas a las que él habilita.</p>
+<p>Los mensajes de WhatsApp que recibe vienen solo de números habilitados por el
+dueño. Se usan para registrar los gastos, ingresos y consultas de cada persona
+en su propio espacio de la base de datos, y no se comparten con terceros.</p>
 <p>Los mensajes de cualquier otro número se descartan sin guardar su contenido.</p>
 </body></html>
 """
@@ -90,6 +96,9 @@ Enviar = Callable[[wa.ConfigWhatsApp, str, str], list]
 #: (config, id del archivo en Meta) → bytes. `wa.ArchivoNoDisponible` si no se pudo.
 Descargar = Callable[[wa.ConfigWhatsApp, str], bytes]
 
+#: Una persona en modo básico (ADR-0013) manda un archivo: no se baja ni se lee.
+SOLO_TEXTO_BASICO = ("Por ahora te entiendo solo texto: mandame el gasto escrito, por "
+                     "ejemplo *2500, super*. Mandá *ayuda* para ver cómo cargar.")
 NO_ENTIENDO_ESTE_TIPO = ("Por ahora entiendo texto, archivos (el extracto en Excel o el "
                          "resumen en PDF) y fotos. Mandá *ayuda* para ver cómo cargar.")
 #: (conexión, texto de Gemini, tipo, user_id) → texto final. `ValueError` si no sirve.
@@ -114,6 +123,11 @@ class _Trabajo:
     mensaje: wa.MensajeEntrante
     cfg: wa.ConfigWhatsApp
     user_id: int
+    #: El workspace del remitente: el de la config para Franco, el del vínculo
+    #: para otra persona. Nunca se mezclan (ADR-0013).
+    workspace_id: Optional[int] = None
+    #: True = Franco (flujo completo). False = otra persona, en modo básico.
+    duenio: bool = True
 
 
 def ahora_ar() -> datetime:
@@ -159,9 +173,12 @@ class ServidorAPI(ThreadingHTTPServer):
         procesar_archivo: Optional[ProcesarArchivo] = None,
         descargar: Descargar = wa.descargar_archivo,
         balances: Optional[ArmarBalances] = None,
+        procesar_basico: Optional[Procesar] = None,
     ):
         super().__init__(direccion, _Manejador)
         self.procesar = procesar
+        # Modo básico (ADR-0013): sin él, los números vinculados se ignoran.
+        self.procesar_basico = procesar_basico
         self.procesar_archivo = procesar_archivo
         self.descargar = descargar
         self.enviar = enviar
@@ -194,11 +211,17 @@ class ServidorAPI(ThreadingHTTPServer):
         # Se le pasa al canal el `from` tal como vino; el formato con que Meta
         # acepta el envío (en AR, sin el 9) lo resuelve `wa.enviar_texto`.
         destino = wa.digitos(m.remitente)
+        if not t.duenio and m.archivo is not None:
+            # Modo básico: un archivo ni se baja (nada de extractos ni de fotos a Gemini).
+            self._marcar(m.wamid, "rechazado")
+            self._avisar(cfg, destino, SOLO_TEXTO_BASICO)
+            return
         # Un archivo se baja **antes que nada**: la URL de Meta vence en minutos.
         archivo, problema = self._bajar(m, cfg) if m.archivo is not None else (None, None)
-        # Franco acaba de escribir: la ventana de 24 h está abierta. Primero
-        # sale lo que estaba guardado, después la respuesta a su mensaje.
-        self.entregar_pendientes(cfg)
+        if t.duenio:
+            # Franco acaba de escribir: la ventana de 24 h está abierta. Primero
+            # sale lo que estaba guardado, después la respuesta a su mensaje.
+            self.entregar_pendientes(cfg)
         if problema is not None:
             resultado, texto = problema
             self._marcar(m.wamid, resultado)
@@ -214,14 +237,17 @@ class ServidorAPI(ThreadingHTTPServer):
                                        "leer archivos.")
             return
 
-        # Los contextvars arrancan vacíos en cada hilo: el workspace se fija acá.
-        set_current_workspace_id(cfg.workspace_id)
+        # Los contextvars arrancan vacíos en cada hilo: el workspace se fija acá,
+        # el **del remitente** (ADR-0013).
+        set_current_workspace_id(t.workspace_id)
         conn = connect(self.db_path)
         try:
             if archivo is not None:
                 respuesta = self.procesar_archivo(conn, archivo, t.user_id, m.wamid)
-            else:
+            elif t.duenio:
                 respuesta = self.procesar(conn, m.texto, t.user_id, m.wamid)
+            else:
+                respuesta = self.procesar_basico(conn, m.texto, t.user_id, m.wamid)
             conn.execute(
                 "UPDATE whatsapp_mensajes SET resultado = ?, transaccion_id = ? WHERE wamid = ?",
                 (respuesta.resultado, respuesta.transaccion_id, m.wamid),
@@ -374,7 +400,11 @@ class ServidorAPI(ThreadingHTTPServer):
         conn = connect(self.db_path)
         try:
             for m in mensajes:
-                if wa.canonico(m.remitente) != autorizado:
+                duenio = wa.canonico(m.remitente) == autorizado
+                vinculo = None
+                if not duenio and self.procesar_basico is not None:
+                    vinculo = vinculos.buscar(conn, m.remitente)
+                if not duenio and vinculo is None:
                     log.warning("Mensaje ignorado de un número no autorizado (%s)",
                                 _enmascarar(m.remitente))
                     continue
@@ -387,6 +417,14 @@ class ServidorAPI(ThreadingHTTPServer):
                 if cur.rowcount == 0:
                     log.info("Mensaje repetido %s: Meta reintentó, se ignora", m.wamid)
                     continue
+                if vinculo is not None:
+                    # Otra persona (ADR-0013): no abre la ventana de Franco.
+                    log.info("Mensaje %s de %s (tipo %s, vinculado a %s)", m.wamid,
+                             _enmascarar(m.remitente), m.tipo, vinculo.username)
+                    self.cola.put(_Trabajo(m, cfg, vinculo.user_id,
+                                           workspace_id=vinculo.workspace_id, duenio=False))
+                    encolados += 1
+                    continue
                 # El formato real del `from` todavía no se vio (ADR-0008): queda en el log.
                 log.info("Mensaje %s de %s (tipo %s)", m.wamid, m.remitente, m.tipo)
                 conn.execute(
@@ -395,7 +433,7 @@ class ServidorAPI(ThreadingHTTPServer):
                     "valor = excluded.valor, actualizado_en = excluded.actualizado_en",
                     (ahora, ahora),
                 )
-                self.cola.put(_Trabajo(m, cfg, user_id))
+                self.cola.put(_Trabajo(m, cfg, user_id, workspace_id=cfg.workspace_id))
                 encolados += 1
         finally:
             conn.close()

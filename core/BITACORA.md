@@ -1,6 +1,6 @@
 # core/
 
-<!-- huella: 62988930f806 -->
+<!-- huella: 4230c3b24629 -->
 
 Resumen: Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias.
 
@@ -37,6 +37,8 @@ Resumen: Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparacione
 - **`except Exception` está prohibido para "la base no tiene la migración"** (trampa 36): se usa `es_tabla_faltante(exc)` y todo lo demás se relanza. Antes, un error cualquiera sacaba los ajustes de la cartera sin avisar.
 
 ## Estado
+
+- **14/12/2026 (ADR-0013):** **M26**, aditiva: `whatsapp_vinculos` (número canónico → usuario y workspace de otra persona en modo básico). `context.py` suma el prefijo del estado del canal (`marcar_estado_del_canal` / `prefijo_estado_del_canal` / `soltar_estado_del_canal`): la regla de que los ContextVar viven solo acá sigue en pie.
 
 - **21/10/2026 (rendimiento, frente 4):** **M25**, aditiva: índice `idx_transacciones_ws_fecha (workspace_id, fecha, id)`. Las lecturas ordenadas por fecha dejan de armar un B-tree temporal (últimos 5 movimientos 2,7 → 0,02 ms). Solo un índice: no toca filas ni necesita `_NIVEL_REPARACIONES`.
 - **21/10/2026 (rendimiento, frente 3):** `version_datos()` en `db.py` (ver Trampas). Sin migración. Medido en `docs/perf/FRENTE-3-CACHE.md`.

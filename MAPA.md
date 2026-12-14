@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-07 17:52 UTC · 136 archivos · 30,259 LOC -->
+<!-- 2026-12-14 19:56 UTC · 139 archivos · 31,126 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-04 c528962 fix: restaurar_backup.ps1 sube la base con `fly ssh sftp put` (la ruta con espacios la cortaba) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-07 3307c00 docs: carga del extracto hasta el 9/12 en producciÃ³n · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -41,6 +41,7 @@ Rama `main` — ultimo commit: 2026-12-04 c528962 fix: restaurar_backup.ps1 sube
 | la lista de balances del domingo no llegó, llegó dos veces o "no pude traer el calendario" → `servidor._post_balances` (`POST /api/balances`: un `id` repetido no rearma; Nasdaq caído = 503 para que el Apps Script reintente) y `balances_fuentes.py` (Nasdaq y Wikipedia, `CalendarioNoDisponible` / `ListaNoDisponible`) | `core\api/` |
 | el resumen del día de los balances con `s/d` en la rueda o el posmercado → `balances_fuentes.cierres` / `ultimo_del_posmercado` (Yahoo; el motivo va en el texto) | `core\api/` |
 | "¿Nasdaq, Wikipedia y Yahoo contestan desde Fly?" → `scripts/probar_fuentes_balances.py` (`fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_fuentes_balances.py"`; no escribe nada) | `core\api/` |
+| otra persona con su propio Secretario (ADR-0013): un número vinculado que no contesta, se ignora o le carga a quien no es → `servidor.recibir` (dueño / vínculo / desconocido) y `vinculos.py` (`buscar` exige ser miembro del workspace; `vincular` lo corre solo `scripts/vincular_whatsapp.py`); la agenda del Inicio solo para el dueño → `vinculos.es_duenio` | `core\api/` |
 | qué variables de entorno hacen falta → `ConfigWhatsApp.desde_entorno` (y `.env.example`) | `core\api/` |
 | la interpretación del texto (montos, categorías, `resumen`, `deshacer`) → **no es acá**: `places/finanzas/core/comandos.py` | `core\api/` |
 | login, signup, contraseñas, código de registro (`SIGNUP_CODE`) | `core\auth/` |
@@ -151,18 +152,18 @@ Rama `main` — ultimo commit: 2026-12-04 c528962 fix: restaurar_backup.ps1 sube
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 48 | 10,843 | ok |
-| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,360 | ok |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 49 | 11,199 | **vencida** |
+| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,544 | ok |
+| `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,012 | ok |
+| `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 5 | 1,991 | ok |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 1,969 | ok |
-| `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 5 | 1,945 | ok |
-| `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 9 | 1,906 | ok |
-| `core\api/` | API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla). | 8 | 1,737 | ok |
+| `core\api/` | API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla). | 9 | 1,900 | ok |
 | `scripts\perf/` | Herramientas de la auditoría de rendimiento (21–26/10/2026): base sintética, medición de backend (AppTest), del navegador (Chrome por CDP), del arranque en frío, y pruebas en el runtime real. Corren en la PC de Franco, contra la app local: no tocan producción ni la base real. Resultados en `docs/perf/`. | 9 | 1,056 | ok |
 | `core\theme/` | Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semántica + template Plotly unificado, ajustes responsive y logo. | 5 | 710 | ok |
 | `core\auth/` | Autenticación compartida: usuarios con bcrypt, pantalla de login/signup y tokens de sesión firmados. (Los contextvars de usuario/workspace viven en `core/context.py`.) | 4 | 422 | ok |
-| `./` | Raíz del monorepo: entry point (`app.py`: login único + navegación entre lugares), deploy (Dockerfile/fly.toml) y toda la gobernanza (ESTADO, ROADMAP, MEJORAS, guías). | 5 | 355 | ok |
+| `./` | Raíz del monorepo: entry point (`app.py`: login único + navegación entre lugares), deploy (Dockerfile/fly.toml) y toda la gobernanza (ESTADO, ROADMAP, MEJORAS, guías). | 5 | 362 | **vencida** |
 | `places\finanzas\helpers/` | Utilidades de las vistas: formateo es-AR de montos, inyección de HTML y el tour guiado de bienvenida. | 4 | 278 | ok |
-| `places\inicio/` | Lugar Inicio — la pantalla principal de Secretario (Fase C, ADR-0008): saludo, **saldo de la cuenta** en grande, gastos/ingresos/movimientos del mes contra el mismo período del anterior, la semana y las tareas de Google (con tilde para completarlas), últimos movimientos y estado del Secretario. | 2 | 273 | ok |
+| `places\inicio/` | Lugar Inicio — la pantalla principal de Secretario (Fase C, ADR-0008): saludo, **saldo de la cuenta** en grande, gastos/ingresos/movimientos del mes contra el mismo período del anterior, la semana y las tareas de Google (con tilde para completarlas), últimos movimientos y estado del Secretario. | 2 | 278 | ok |
 | `places\inicio\core/` | La lógica del Inicio, **pura y sin Streamlit**: los números del mes y el saldo (`resumen.py`) y la semana y las tareas de Google, listas para mostrar (`semana.py`). La pantalla está en `../home.py`. | 3 | 231 | ok |
 | `places\finanzas/` | Lugar A — Finanzas Personales (ex Mis-Finanzas-App / Radar Financiero): home con onboarding y las 5 pestañas. La lógica vive en `core/` local, las pantallas en `views/`. | 2 | 90 | ok |
 | `.github\workflows/` | CI: `tests.yml` corre la suite pytest en cada push (el gate de recon se saltea sin el Excel, así CI no depende de datos personales). | 1 | 82 | ok |
@@ -188,25 +189,25 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 
 | Archivo | LOC | Lo usan | Simbolos |
 |---|---:|---:|---|
-| `core\db.py` | 1473 | 50 | `_migrate`, `es_tabla_faltante`, `get_db_path`, `connect` |
-| `core\context.py` | 105 | 32 | `set_current_user_id`, `get_current_user_id`, `require_current_user_id`, `set_current_workspace_id` |
-| `places\finanzas\core\comandos.py` | 1503 | 21 | `Respuesta`, `Gasto`, `EntradaInvalida`, `ahora_ar` |
+| `core\db.py` | 1492 | 52 | `_migrate`, `es_tabla_faltante`, `get_db_path`, `connect` |
+| `core\context.py` | 132 | 34 | `set_current_user_id`, `get_current_user_id`, `require_current_user_id`, `set_current_workspace_id` |
+| `core\workspaces.py` | 261 | 22 | `_hash_code`, `_uid`, `get_personal_workspace_id`, `ensure_personal_workspace` |
+| `places\finanzas\core\comandos.py` | 1687 | 21 | `Respuesta`, `Gasto`, `EntradaInvalida`, `ahora_ar` |
 | `places\finanzas\core\transactions.py` | 265 | 21 | `_uid`, `_es_familiar`, `_asegurar_motivo`, `insert_transaction` |
-| `core\workspaces.py` | 261 | 20 | `_hash_code`, `_uid`, `get_personal_workspace_id`, `ensure_personal_workspace` |
-| `places\finanzas\core\__init__.py` | 5 | 20 | — |
+| `places\finanzas\core\__init__.py` | 5 | 21 | — |
 | `places\finanzas\core\metrics.py` | 355 | 19 | `_uid`, `anios_con_datos`, `filtrar_anio`, `load_transactions` |
 | `core\__init__.py` | 5 | 18 | — |
-| `core\api\__init__.py` | 6 | 10 | — |
+| `core\api\__init__.py` | 6 | 12 | — |
 | `places\finanzas\core\ingest.py` | 381 | 9 | `ImportResult`, `_importe`, `_read_csv_rows`, `import_diario` |
 | `core\api\gemini.py` | 195 | 7 | `GeminiNoDisponible`, `_motivo`, `Traduccion`, `ClienteGemini` |
 | `places\finanzas\core\categorizer.py` | 158 | 7 | `categoria_de`, `efective_grupo`, `grupos_efectivos`, `motivos_sin_categorizar` |
 
 ## Flujo interno
 
-- `tests/` → `places\finanzas\core/` (64)
-- `tests/` → `core/` (57)
-- `tests/` → `core\api/` (23)
-- `places\finanzas\core/` → `core/` (21)
+- `tests/` → `places\finanzas\core/` (65)
+- `tests/` → `core/` (60)
+- `tests/` → `core\api/` (25)
+- `places\finanzas\core/` → `core/` (22)
 - `places\finanzas\views/` → `places\finanzas\helpers/` (13)
 - `places\finanzas\views/` → `places\finanzas\core/` (12)
 - `places\finanzas\views/` → `core/` (11)
@@ -220,9 +221,9 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (77 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (51 commits)
-- `ESTADO.md` + `MAPA.md` (51 commits)
+- `.mapa/mapa.json` + `MAPA.md` (78 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (52 commits)
+- `ESTADO.md` + `MAPA.md` (52 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)
 - `BITACORA.md` + `ESTADO.md` (31 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
@@ -238,13 +239,13 @@ Segun el historial de git. Si vas a cambiar uno, mira el otro.
 - `api.argentinadatos.com` — `core\api\cotizaciones.py`, `docs\PEDIDO-GEMINI-CIERRE.md`, `integraciones\google-apps-script\Mercado.gs`
 - `graph.facebook.com` — `core\api\whatsapp_meta.py`, `docs\PLAN-FASE-A.md`, `scripts\probar_whatsapp_texto.py`
 - `data912.com` — `docs\PEDIDO-GEMINI-CIERRE.md`, `integraciones\google-apps-script\Mercado.gs`
+- `developers.facebook.com` — `docs\SUMAR-UNA-PERSONA.md`, `docs\WHATSAPP-CANAL.md`
 - `api.nasdaq.com` — `core\api\balances_fuentes.py`
 - `en.wikipedia.org` — `core\api\balances_fuentes.py`
 - `generativelanguage.googleapis.com` — `core\api\gemini.py`
 - `api.doctacapital.com.ar` — `docs\CRONOGRAMAS-RENTA-FIJA.md`
 - `docs.docta.com.ar` — `docs\CRONOGRAMAS-RENTA-FIJA.md`
 - `app.docta.com.ar` — `docs\CRONOGRAMAS-RENTA-FIJA.md`
-- `mcp.docta.com.ar` — `docs\CRONOGRAMAS-RENTA-FIJA.md`
 
 ## Configuracion requerida
 
@@ -262,4 +263,8 @@ Segun el historial de git. Si vas a cambiar uno, mira el otro.
 - `SESSION_SECRET` — `core\auth\session_tokens.py`
 - `SIGNUP_CODE` — `core\auth\login.py`
 - `SUPERAPP_API_TOKEN` — `core\api\servidor.py`
-- `SUPERAPP_DEFAULT_WORKSPACE` — `core\api\whatsapp_meta.py`
+- `SUPERAPP_DEFAULT_USER` — `core\api\vinculos.py`, `scripts\vincular_whatsapp.py`
+
+## Frescura
+
+- Bitacoras vencidas: `./`, `tests/`

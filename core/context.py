@@ -47,6 +47,7 @@ from typing import Optional
 __all__ = [
     "set_current_user_id", "get_current_user_id", "require_current_user_id",
     "set_current_workspace_id", "get_current_workspace_id",
+    "marcar_estado_del_canal", "prefijo_estado_del_canal", "soltar_estado_del_canal",
 ]
 
 _current_user_id: contextvars.ContextVar[Optional[int]] = contextvars.ContextVar(
@@ -55,6 +56,10 @@ _current_user_id: contextvars.ContextVar[Optional[int]] = contextvars.ContextVar
 
 _current_workspace_id: contextvars.ContextVar[Optional[int]] = contextvars.ContextVar(
     "current_workspace_id", default=None
+)
+
+_prefijo_estado_canal: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "prefijo_estado_canal", default=""
 )
 
 
@@ -102,3 +107,25 @@ def get_current_workspace_id() -> Optional[int]:
     idéntico al de antes de D2 gracias al invariante del backfill D1.
     """
     return _current_workspace_id.get()
+
+
+# ---------------------------------------------------------------------------
+# Estado del canal de WhatsApp de quien escribe (ADR-0013)
+# ---------------------------------------------------------------------------
+
+def marcar_estado_del_canal(prefijo: str) -> contextvars.Token:
+    """Prefijo de las claves de `whatsapp_estado` (`pendiente`, `modo_gemini`).
+
+    Vacío para Franco (las claves de siempre); ``u<user_id>:`` para otra persona
+    en modo básico, así el *sí* de uno no confirma lo que dejó esperando el
+    otro. Devuelve el token para `soltar_estado_del_canal`.
+    """
+    return _prefijo_estado_canal.set(prefijo)
+
+
+def prefijo_estado_del_canal() -> str:
+    return _prefijo_estado_canal.get()
+
+
+def soltar_estado_del_canal(token: contextvars.Token) -> None:
+    _prefijo_estado_canal.reset(token)

@@ -1,6 +1,6 @@
 # scripts/
 
-<!-- huella: 8b0cf46b12c0 -->
+<!-- huella: 59a903b0c859 -->
 
 Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa.
 
@@ -27,6 +27,8 @@ Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación
 - `git()` de `indexar.py` devuelve `""` si git no responde: cada llamador tiene que tolerarlo **con el tipo correcto** (el `{}` en vez de `Counter()` del 27/8 rompía el hook pre-commit).
 
 ## Estado
+
+- **14/12/2026:** `vincular_whatsapp.py` (ADR-0013): `usuarios`, `listar`, `vincular <usuario> <número>`, `desvincular <usuario>`. Se corre en Fly (`fly ssh console -a superapp-finanzas -C "python /app/scripts/vincular_whatsapp.py …"`): necesita `SUPERAPP_DEFAULT_USER` y `WHATSAPP_NUMERO_AUTORIZADO` para no vincular a Franco. Paso a paso: `docs/SUMAR-UNA-PERSONA.md`. **Ojo:** `tests/test_scripts_backup.py::test_el_restore_respalda_lo_que_hay_antes_de_pisarlo` quedó rojo desde el arreglo del 4/12 (busca `sftp shell`, que ahora está solo en un comentario).
 
 - **Funciona:** backup remoto programado y verificado.
 - **4/12/2026:** `restaurar_backup.ps1` no subía nada: mandaba el `put` a la shell de sftp por un pipe y la ruta del repo tiene espacios (se detenía solo, sin tocar la base). Ahora borra el resto de un intento anterior y usa `fly ssh sftp put <local> <remoto>`. Probado contra producción el mismo día: lo subido y lo bajado después son iguales.

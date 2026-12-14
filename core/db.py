@@ -143,6 +143,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
       M24           balances: lo agendado en Google, para `deshacer`.
       M25           índice (workspace_id, fecha, id) de transacciones: no
                     ordenar en un B-tree temporal en cada lectura.
+      M26           números de WhatsApp vinculados a otros usuarios (modo
+                    básico, ADR-0013).
 
     "Única" = reparación de datos que corre una sola vez por base, marcada con
     `PRAGMA user_version` (ver `_NIVEL_REPARACIONES`).
@@ -1236,6 +1238,23 @@ def _migrate(conn: sqlite3.Connection) -> None:
         # (`docs/perf/FRENTE-4-QUERIES.md`). Solo un índice: no toca filas.
         cur.execute("CREATE INDEX IF NOT EXISTS idx_transacciones_ws_fecha "
                     "ON transacciones(workspace_id, fecha, id)")
+
+        # ============================================================
+        # M26 (ADR-0013, 14/12/2026): otros números de WhatsApp.
+        # ============================================================
+        # El número de Franco sigue en `WHATSAPP_NUMERO_AUTORIZADO` y no pasa
+        # por acá. Cada fila es **otra persona** con su propio Secretario en
+        # modo básico: sus mensajes van a su usuario y a su workspace. `numero`
+        # va en forma canónica (`whatsapp_meta.canonico`: en AR, sin el 9). Lo
+        # escribe solo `scripts/vincular_whatsapp.py`, que corre Franco.
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS whatsapp_vinculos (
+                numero        TEXT PRIMARY KEY,
+                user_id       INTEGER NOT NULL UNIQUE REFERENCES usuarios(id) ON DELETE CASCADE,
+                workspace_id  INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+                creado_en     TEXT NOT NULL
+            )
+        """)
 
         if reparaciones_pendientes:
             # Dentro de la transacción: si algo de arriba falla, el ROLLBACK
