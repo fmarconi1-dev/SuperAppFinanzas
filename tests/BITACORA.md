@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: 69095a73e8d3 -->
+<!-- huella: 20b7e7a6f64f -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 
@@ -9,6 +9,7 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 - tests que escanean el código fuente: `test_nombres_definidos.py` (AST de names), `test_transacciones_formulario.py` (ramas del form), `test_env_example_sin_secretos.py`
 - los CSV oráculo de Finanzas → `_oraculos.py` (`DIARIO_CSV`/`MENSUAL_CSV`)
 - convención de nombres: `test_backup_*`/`test_db_*`/`test_workspaces_*` → core · el resto → Finanzas
+- otra persona con su propio Secretario (ADR-0013) → `test_secretario_basico.py` (servidor real con dos remitentes: el *sí*, el *deshacer*, la ventana de 24 h y el workspace no se cruzan; lo de Franco contesta «no habilitado»; `vinculos` y el script)
 - agenda en el Inicio (Fase C) → `test_inicio_agenda.py` (semana por día, tareas, y AppTest con cliente falso: completar bien, rechazo de Google, agenda caída, sin configurar)
 - Inicio y marca (Fase C) → `test_inicio.py` (variación contra el mismo período, KPIs = `resumen`, AppTest del Inicio y de la app entera, "Radar Financiero" fuera de la interfaz)
 - agenda por WhatsApp (Fase B) → `test_agenda_whatsapp.py` (intérprete, comandos con cliente falso, y el cliente real contra un **Apps Script de mentira** que redirige con 302 como Google)
@@ -46,6 +47,8 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 - `AppTest` corre en este mismo proceso: el `st.cache_data` se comparte entre tests (limpiarlo en el fixture).
 
 ## Estado
+
+- **14/12/2026:** `test_secretario_basico.py` (32, ADR-0013). Suite: 1198 passed, 1 failed: `test_scripts_backup.py::test_el_restore_respalda_lo_que_hay_antes_de_pisarlo` busca `sftp shell` en `restaurar_backup.ps1`, que el arreglo del 4/12 dejó solo en un comentario (ajeno a ADR-0013; hay que actualizar el test).
 
 - **4/11/2026:** `test_probar_lenguaje.py`: el evaluador del script de la Fase E, con un traductor falso (que nada que cargaría algo distinto salga BIEN).
 - **3/11/2026 (más tarde):** 1018 passed, 0 fallas. Nuevo `test_categorias_edicion.py` (el editor de categorías, de 35% a 100%), arreglado el smoke del dashboard, y `test_un_flyctl_roto_no_se_le_echa_al_token`.
