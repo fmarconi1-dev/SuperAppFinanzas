@@ -151,7 +151,8 @@ def test_el_restore_respalda_lo_que_hay_antes_de_pisarlo():
     """`pre-restore-*.db` es lo único que permite volver atrás."""
     codigo = _codigo(RESTORE)
     assert "pre-restore-" in codigo
-    assert _pos(codigo, "pre-restore-") < _pos(codigo, "sftp shell")
+    # Desde el 4/12/2026 la base se sube con `fly ssh sftp put` (antes, por la shell de sftp).
+    assert _pos(codigo, "pre-restore-") < _pos(codigo, "sftp put")
 
 
 def test_el_restore_sube_a_un_temporal_y_despues_hace_el_swap():
