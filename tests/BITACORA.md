@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: 20b7e7a6f64f -->
+<!-- huella: 7bbc8fa36614 -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 
@@ -48,7 +48,7 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 
 ## Estado
 
-- **14/12/2026:** `test_secretario_basico.py` (32, ADR-0013). Suite: 1198 passed, 1 failed: `test_scripts_backup.py::test_el_restore_respalda_lo_que_hay_antes_de_pisarlo` busca `sftp shell` en `restaurar_backup.ps1`, que el arreglo del 4/12 dejó solo en un comentario (ajeno a ADR-0013; hay que actualizar el test).
+- **14/12/2026:** `test_secretario_basico.py` (33, ADR-0013). Suite: 1200 passed. `test_scripts_backup.py::test_el_restore_respalda_lo_que_hay_antes_de_pisarlo` ahora busca `sftp put` (el arreglo del 4/12 dejó `sftp shell` solo en un comentario).
 
 - **4/11/2026:** `test_probar_lenguaje.py`: el evaluador del script de la Fase E, con un traductor falso (que nada que cargaría algo distinto salga BIEN).
 - **3/11/2026 (más tarde):** 1018 passed, 0 fallas. Nuevo `test_categorias_edicion.py` (el editor de categorías, de 35% a 100%), arreglado el smoke del dashboard, y `test_un_flyctl_roto_no_se_le_echa_al_token`.

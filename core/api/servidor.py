@@ -229,7 +229,8 @@ class ServidorAPI(ThreadingHTTPServer):
             return
         if archivo is None and (m.tipo != "text" or not m.texto):
             self._marcar(m.wamid, "ignorado")
-            self._avisar(cfg, destino, NO_ENTIENDO_ESTE_TIPO)
+            # A otra persona no se la invita a mandar archivos que no se le leen.
+            self._avisar(cfg, destino, NO_ENTIENDO_ESTE_TIPO if t.duenio else SOLO_TEXTO_BASICO)
             return
         if archivo is not None and self.procesar_archivo is None:
             self._marcar(m.wamid, "rechazado")

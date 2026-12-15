@@ -230,6 +230,14 @@ def test_un_archivo_de_ella_ni_se_baja(entorno):
         == [{"resultado": "rechazado"}]
 
 
+def test_un_audio_de_ella_no_la_invita_a_mandar_archivos(entorno):
+    _post(entorno["url"], {"object": "whatsapp_business_account", "entry": [{"changes": [{
+        "value": {"messages": [{"id": "wa2", "from": ELLA, "type": "sticker",
+                                "sticker": {"id": "m2"}}]}}]}]})
+    entorno["srv"].cola.join()
+    assert entorno["enviados"] == [(ELLA, SOLO_TEXTO_BASICO)]
+
+
 def test_su_ayuda_es_la_basica(entorno):
     ayuda = _mandar(entorno, ELLA, "hola")
     assert ayuda == comandos.AYUDA_BASICA

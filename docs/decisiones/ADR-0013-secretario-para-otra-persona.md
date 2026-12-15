@@ -40,6 +40,6 @@ Lo que ya había:
 
 ## Consecuencias
 
-- Meta deja cargar pocos números en la lista del número de prueba (hasta 5). Cada persona nueva ocupa uno.
+- Meta deja cargar pocos números en la lista del número de prueba (el panel muestra el tope; suele ser 5). Cada persona nueva ocupa uno.
 - Si ella deja de ser miembro de su espacio, su número pasa a ignorarse solo (`vinculos.buscar` exige la membresía).
 - El paso a paso para habilitarla está en `docs/SUMAR-UNA-PERSONA.md`.

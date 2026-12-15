@@ -73,4 +73,4 @@
 - **Autor:** Claude (Opus 5.5), con Franco.
 - **Qué:** M26 `whatsapp_vinculos`; `core/api/vinculos.py`; el servidor decide por remitente (Franco, vinculado o desconocido) y cada trabajo lleva su workspace; el prefijo del estado del canal vive en `context.py`; `scripts/vincular_whatsapp.py`.
 - **Por qué:** una familiar de Franco va a tener su propio Secretario de gastos dentro del sistema de Franco, sin cruzarse con lo de él.
-- **Estado:** 🟡 en `main`, sin desplegar. Suite: 1198 passed, 1 failed (`test_scripts_backup`, rojo desde el 4/12, ajeno a esto).
+- **Estado:** 🟡 en `main`, sin desplegar. Suite: 1200 passed.

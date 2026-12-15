@@ -1,6 +1,6 @@
 # core/api/
 
-<!-- huella: e36c19ac5fa9 -->
+<!-- huella: bd6f4b9b2547 -->
 
 Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla).
 

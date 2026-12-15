@@ -40,15 +40,17 @@ Pasale a ella tres cosas: la dirección de la web, ese código y el número del 
 
 1. Entra a la web → pestaña **Crear cuenta**.
 2. Completa nombre, un usuario (sin espacios), una contraseña y el código de invitación.
-3. Aparece la bienvenida. Sus categorías arrancan vacías y las va creando a medida que carga.
+3. Aparece la bienvenida: pide el saldo que tiene hoy en su cuenta (o 0) y, opcional, un fondo en dólares. Sus categorías arrancan vacías y las va creando a medida que carga.
 4. Te dice **qué usuario eligió**.
 
 ### 3. Su número en el panel de Meta (vos)
 
 El número de prueba solo le contesta a los números de su lista.
 
+Es el mismo paso que hiciste con tu número el 15/10 (`docs/WHATSAPP-CANAL.md`, paso 4):
+
 1. En [developers.facebook.com](https://developers.facebook.com), entrá a tu app → **WhatsApp → Configuración de la API** (*API Setup*).
-2. En el campo **Para** (*To*), elegí **Administrar la lista de números**.
+2. En el campo **Para** (*To*), elegí **Administrar lista de números**.
 3. Agregá el celular de ella **con el 9**: `+54 9 11 …`. Sin el 9, Meta lo acepta pero nunca le entrega nada (lo mismo que pasó con el tuyo el 15/10).
 4. Meta le manda a ella un código por WhatsApp. Ella te lo pasa y vos lo escribís en el panel.
 
@@ -96,4 +98,4 @@ fly secrets unset SIGNUP_CODE -a superapp-finanzas
 - **Sacarle el WhatsApp:** `vincular_whatsapp.py desvincular ana`. Su cuenta y sus datos en la web quedan.
 - **Sus categorías:** las que crea por WhatsApp quedan como Gasto Variable (o Ingreso, si llevaban `+`). Las cambia en la web, en Finanzas → Configuración.
 - **Privacidad:** sus gastos están en tu base, en su propio espacio. Vos no los ves en tu app, pero como administrador de la base podrías verlos.
-- **Tope de Meta:** el número de prueba acepta pocos números en su lista (hasta 5). Vos ya ocupás uno.
+- **Tope de Meta:** el número de prueba acepta pocos números en su lista (el panel muestra el tope; suele ser 5). Vos ya ocupás uno.

@@ -28,7 +28,7 @@ Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación
 
 ## Estado
 
-- **14/12/2026:** `vincular_whatsapp.py` (ADR-0013): `usuarios`, `listar`, `vincular <usuario> <número>`, `desvincular <usuario>`. Se corre en Fly (`fly ssh console -a superapp-finanzas -C "python /app/scripts/vincular_whatsapp.py …"`): necesita `SUPERAPP_DEFAULT_USER` y `WHATSAPP_NUMERO_AUTORIZADO` para no vincular a Franco. Paso a paso: `docs/SUMAR-UNA-PERSONA.md`. **Ojo:** `tests/test_scripts_backup.py::test_el_restore_respalda_lo_que_hay_antes_de_pisarlo` quedó rojo desde el arreglo del 4/12 (busca `sftp shell`, que ahora está solo en un comentario).
+- **14/12/2026:** `vincular_whatsapp.py` (ADR-0013): `usuarios`, `listar`, `vincular <usuario> <número>`, `desvincular <usuario>`. Se corre en Fly (`fly ssh console -a superapp-finanzas -C "python /app/scripts/vincular_whatsapp.py …"`): necesita `SUPERAPP_DEFAULT_USER` y `WHATSAPP_NUMERO_AUTORIZADO` para no vincular a Franco. Paso a paso: `docs/SUMAR-UNA-PERSONA.md`. `tests/test_scripts_backup.py` busca ahora `sftp put` (el restore respalda antes de subir): seguía buscando la shell de sftp del método viejo y estaba rojo desde el 4/12.
 
 - **Funciona:** backup remoto programado y verificado.
 - **4/12/2026:** `restaurar_backup.ps1` no subía nada: mandaba el `put` a la shell de sftp por un pipe y la ruta del repo tiene espacios (se detenía solo, sin tocar la base). Ahora borra el resto de un intento anterior y usa `fly ssh sftp put <local> <remoto>`. Probado contra producción el mismo día: lo subido y lo bajado después son iguales.

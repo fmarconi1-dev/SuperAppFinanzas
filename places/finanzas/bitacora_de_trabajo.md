@@ -177,4 +177,4 @@
 - **Autor:** Claude (Opus 5.5), con Franco.
 - **Qué:** `procesar(basico=True)`: lista de lo permitido (gastos, varios con *ok*, *sí*/*no*, `resumen` sin FIMA, `deshacer`, ayuda propia); lo demás contesta que no está habilitado. Lo nuevo «Sin categorizar» de su espacio pasa a Gasto Variable o Ingreso. Estado del canal por persona y `deshacer` por remitente. El Inicio esconde la agenda de Franco a los demás.
 - **Por qué:** Franco: que una familiar cree su cuenta y cargue sus gastos por WhatsApp, con categorías vacías al arrancar.
-- **Estado:** 🟡 en `main`, sin desplegar. Tests: `tests/test_secretario_basico.py` (32).
+- **Estado:** 🟡 en `main`, sin desplegar. Tests: `tests/test_secretario_basico.py` (33).

@@ -26,9 +26,9 @@ Qué se hizo, cuándo y **por qué**, a nivel proyecto. Una entrada por sesión 
 - **Cómo quedó:**
   - M26 `whatsapp_vinculos`; los vínculos los escribe solo `scripts/vincular_whatsapp.py`.
   - El modo básico es una lista de lo permitido.
-  - 32 tests prueban que no se cruzan.
+  - 33 tests prueban que no se cruzan.
   - Paso a paso en `docs/SUMAR-UNA-PERSONA.md`.
-- **Suite:** 1198 passed, 1 failed (`test_scripts_backup`, rojo desde el 4/12, ajeno). Sin desplegar.
+- **Suite:** 1200 passed (de paso se actualizó `test_scripts_backup`, rojo desde el arreglo de `restaurar_backup.ps1` del 4/12). Sin desplegar.
 
 ---
 
