@@ -55,6 +55,16 @@ O sea: además de lo que falla, hay frases que **parecen** entendidas y no lo es
    - **Alcance: todo.** Por categoría y por grupo, por período (mes, rango, «este año», «los últimos 30 días») y comparaciones (contra el mes anterior, entre categorías). Si una pregunta no entra en la consulta cerrada, el Secretario lo dice en lugar de inventar.
    - **Orden:** parte 2 recién después de probar la parte 1 en Fly. Su diseño (esquema de la consulta, módulo y tests) va en `docs/PLAN-LENGUAJE-NATURAL.md` antes de escribir código.
 
+**Ampliación (Franco, 18/12/2026, parte 2 del paso 4):** aprobó el diseño de las preguntas libres (`docs/PLAN-LENGUAJE-NATURAL.md`, paso 4, parte 2) y cerró sus seis preguntas:
+
+9. **Cómo contestan las preguntas libres:**
+   - Sin período, se usa **el mes en curso**, y la respuesta lo aclara.
+   - Los **ingresos incluyen el desahorro**, como el Dashboard, con la línea aparte «de los cuales $X son desahorro».
+   - Lo **«Sin categorizar» va aparte, sin sumar**, y la respuesta **propone una categoría** para cada motivo (sugerencia del código; recategorizar sigue pidiendo el *sí*, hoy en Configuración).
+   - En modo Gemini, las respuestas **con sus cifras** viajan a Google como memoria de la charla, sin recortar (lo mismo que ya viaja con los renglones de la propuesta y lo cargado de 60 días).
+   - Fuera de alcance: proyecciones, saldos y caja, filas del banco, dólares como cuenta y todo lo que escriba.
+   - Topes: hasta **15** resultados en un ranking y rangos de hasta **10 años**.
+
 ## Alternativas descartadas
 
 - **Modelo local (`ollama`, como preveía `docs/HERRAMIENTAS-EVALUADAS.md`):** la máquina de Fly tiene 1 GB (no entra ni un modelo chico con la app), la regla del repo prohíbe cómputo pesado en el servidor, y la PC de Franco no está siempre prendida.

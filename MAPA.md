@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-18 02:44 UTC · 144 archivos · 32,773 LOC -->
+<!-- 2026-12-18 17:14 UTC · 144 archivos · 32,773 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-17 e3f2fc0 docs: paso 4, parte 1 cerrada en producciÃ³n (v67: 67 BIEN, 2 DUDOSA, 0 MAL de 69) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-17 ec12ad0 docs: diseÃ±o de la parte 2 del paso 4 (preguntas libres por consulta cerrada), a revisiÃ³n de Franco · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -216,17 +216,17 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `scripts\perf/` → `core/` (8)
 - `./` → `core\api/` (5)
 - `./` → `core/` (5)
-- `scripts/` → `core/` (5)
+- `scripts/` → `places\finanzas\core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (91 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (58 commits)
-- `ESTADO.md` + `MAPA.md` (58 commits)
+- `.mapa/mapa.json` + `MAPA.md` (92 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (59 commits)
+- `ESTADO.md` + `MAPA.md` (59 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)
-- `BITACORA.md` + `ESTADO.md` (36 commits)
+- `BITACORA.md` + `ESTADO.md` (37 commits)
 - `.mapa/mapa.json` + `tests/BITACORA.md` (29 commits)
 - `MAPA.md` + `tests/BITACORA.md` (29 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
