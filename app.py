@@ -32,7 +32,7 @@ from places.finanzas import home as finanzas_home
 from places.inicio import home as inicio_home
 
 st.set_page_config(
-    page_title="Secretario",
+    page_title="Secretario | Finanzas",
     # El moño en PNG (`assets/favicon.png`, lo genera scripts/generar_favicon.py):
     # un SVG en page_icon daba un TypeError de MIME.
     page_icon=str(Path(__file__).resolve().parent / "assets" / "favicon.png"),
@@ -125,6 +125,9 @@ def main() -> None:
             url_path="finanzas",
         ),
     ]
+    # Las páginas quedan en la sesión para que las vistas puedan navegar con
+    # botones (st.switch_page necesita el objeto, no la ruta).
+    st.session_state["_paginas_nav"] = {"inicio": paginas[0], "finanzas": paginas[1]}
     st.navigation(paginas, position="top").run()
 
 

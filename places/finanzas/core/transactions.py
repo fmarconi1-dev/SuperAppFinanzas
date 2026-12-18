@@ -230,7 +230,9 @@ def montos_frecuentes_por_motivo(
     - Si `motivo` es un motivo concreto: filtra por ese motivo.
 
     Cada transacción aporta `pasivos` (si > 0) o `ingresos` (si > 0). Se
-    descartan los 0 y duplicados que sean idénticos al céntimo.
+    descartan los 0 y los montos con centavos: un `$95.280,12` suele ser un
+    cálculo (resumen de tarjeta, conciliación), no un monto que se repita, y
+    como atajo no sirve. Los atajos son montos redondos.
     """
     wid = resolve_workspace_id(conn, _uid(user_id))
     params: list = [wid, f"-{int(dias)} days"]
@@ -255,6 +257,7 @@ def montos_frecuentes_por_motivo(
               {where_motivo}
         )
         WHERE monto IS NOT NULL AND monto > 0
+          AND monto = CAST(monto AS INTEGER)
         GROUP BY monto
         ORDER BY cnt DESC, monto DESC
         LIMIT ?
@@ -262,3 +265,43 @@ def montos_frecuentes_por_motivo(
         params,
     ).fetchall()
     return [float(r["monto"]) for r in rows]
+
+
+def buscar_movimientos(
+    conn: sqlite3.Connection,
+    *,
+    texto: str = "",
+    motivos: Optional[list[str]] = None,
+    desde: Optional[date] = None,
+    hasta: Optional[date] = None,
+    limit: int = 20,
+    user_id: Optional[int] = None,
+) -> list[dict]:
+    """Últimos movimientos del workspace activo, con filtros opcionales.
+
+    `texto` busca (sin distinguir mayúsculas) en el comentario y en el motivo;
+    `motivos` filtra por categoría; `desde`/`hasta` por fecha (inclusive).
+    """
+    wid = resolve_workspace_id(conn, _uid(user_id))
+    where, params = ["workspace_id = ?"], [wid]
+    if texto and texto.strip():
+        where.append("(LOWER(COALESCE(comentario, '')) LIKE ? OR LOWER(motivo) LIKE ?)")
+        patron = f"%{texto.strip().lower()}%"
+        params += [patron, patron]
+    if motivos:
+        where.append(f"motivo IN ({','.join('?' for _ in motivos)})")
+        params += list(motivos)
+    if desde:
+        where.append("date(fecha) >= date(?)")
+        params.append(desde.isoformat())
+    if hasta:
+        where.append("date(fecha) <= date(?)")
+        params.append(hasta.isoformat())
+    params.append(int(limit))
+    rows = conn.execute(
+        "SELECT id, fecha, pasivos, ingresos, motivo, comentario, "
+        "creado_por_member_label FROM transacciones "
+        f"WHERE {' AND '.join(where)} ORDER BY fecha DESC, id DESC LIMIT ?",
+        params,
+    ).fetchall()
+    return [dict(r) for r in rows]

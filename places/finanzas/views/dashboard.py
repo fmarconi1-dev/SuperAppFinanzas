@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Optional
 
 import streamlit as st
-import plotly.express as px
 import plotly.graph_objects as go
 
 import pandas as pd
@@ -28,15 +27,18 @@ from places.finanzas.core.metrics import (
     load_transactions,
     saldo_cuenta_corriente,
 )
-from places.finanzas.helpers._format import fmt_ars, fmt_ars_corto, fmt_usd
+from places.finanzas.helpers._format import (
+    fmt_ars, fmt_ars_corto, fmt_mes_corto, fmt_pct, fmt_usd,
+)
+from places.finanzas.helpers._graficos import eje_fechas_en_espanol
 from places.finanzas.helpers._html import render_html
 from core.theme._theme import (
     COLOR_ACENTO,
     COLOR_ACENTO_BG,
     COLOR_GASTO,
     COLOR_INGRESO,
-    COLOR_POR_GRUPO,
     COLORES_MA,
+    PALETA_CATEGORIAS,
 )
 from places.finanzas.helpers._tour import render_tour_panel
 
@@ -77,6 +79,8 @@ def _calculos_del_periodo(ruta: str, user_id: int, workspace_id: Optional[int],
         "kpis_prev": compute_kpis(df_prev, cats, fondo_usd=fondo, saldo_cc=saldo),
         "df_iva_gtos": ingresos_vs_gastos_mensual(filtrar_anio(df, anio_sel), cats),
         "df_cat": gasto_por_categoria(df_periodo, cats),
+        # El gráfico de gasto por categoría excluye Inversiones por defecto.
+        "df_cat_consumo": gasto_por_categoria(df_periodo, cats, incluir_inversion=False),
         "hay_prev": not df_prev.empty,
         "sin_movs": df_periodo.empty,
         "n_periodo": len(df_periodo),
@@ -201,14 +205,14 @@ def render() -> None:
 
     c = _calculos_del_periodo(str(db_path), user_id, workspace_id, version,
                               ini, fin, prev_ini, prev_fin, anio_sel)
-    kpis, kpis_prev, df_iva_gtos, df_cat = c["kpis"], c["kpis_prev"], c["df_iva_gtos"], c["df_cat"]
+    kpis, kpis_prev, df_iva_gtos = c["kpis"], c["kpis_prev"], c["df_iva_gtos"]
     hay_prev, sin_movs, n_periodo = c["hay_prev"], c["sin_movs"], c["n_periodo"]
 
     def _delta_pct(actual: float, previo: float) -> str | None:
         """Delta % contra el período anterior; None sin base de comparación."""
         if not hay_prev or previo == 0:
             return None
-        return f"{(actual - previo) / previo * 100:+.1f}% vs {prev_label}"
+        return f"{fmt_pct((actual - previo) / previo * 100, signo=True)} vs {prev_label}"
 
     # ---------- Ancla de confianza ----------
 
@@ -229,7 +233,7 @@ def render() -> None:
             delta_res = f"{signo}{fmt_ars_corto(diff)} vs {prev_label}"
         else:
             delta_res = None
-        c1, c2, c3 = st.columns([1.5, 1, 1])
+        c1, c2, c3 = st.columns([1.4, 1.3, 1])
         c1.metric(
             f"Resultado — {periodo_label}",
             fmt_ars_corto(resultado),
@@ -267,6 +271,14 @@ def render() -> None:
     if not sin_movs:
         with st.container(border=True):
             st.subheader(f"KPIs — {periodo_label}")
+            if kpis["desahorro_anual"] > 0:
+                # `\$`: dos `$` en un caption se leen como fórmula matemática.
+                st.caption(
+                    f"El ingreso incluye {fmt_ars_corto(kpis['desahorro_anual'])} de "
+                    f"desahorro (venta de divisa / retiros: cambios de activo). "
+                    f"Ingreso genuino: **{fmt_ars_corto(kpis['ingreso_genuino'])}**."
+                    .replace("$", "\\$")
+                )
             c1, c2, c3, c4 = st.columns(4)
             # Números cortos en las cards y el exacto en el help al hover.
             # delta_color="inverse" en gastos: subir es malo (rojo).
@@ -333,7 +345,7 @@ def render() -> None:
                     segmentos.append(("Resto", pr, "#3F3F46"))
                 barra = "".join(
                     f'<div style="width:{max(p, 0) / escala * 100:.2f}%;'
-                    f'background:{color};" title="{nombre}: {p:.1f}%"></div>'
+                    f'background:{color};" title="{nombre}: {fmt_pct(p)}"></div>'
                     for nombre, p, color in segmentos
                 )
                 chips = "".join(
@@ -342,7 +354,7 @@ def render() -> None:
                     f'<span style="display:inline-block;width:9px;height:9px;'
                     f'border-radius:2px;background:{color};'
                     f'margin-right:5px;"></span>'
-                    f'{nombre} <span class="cs-mono">{p:.1f}%</span></span>'
+                    f'{nombre} <span class="cs-mono">{fmt_pct(p)}</span></span>'
                     for nombre, p, color in segmentos
                 )
                 alerta = ""
@@ -350,7 +362,7 @@ def render() -> None:
                     alerta = (
                         f'<div style="color:var(--cs-negative);'
                         f'font-size:0.8rem;margin-top:0.4rem;">'
-                        f'▼ Resto {pr:+.1f}% — en {periodo_label} salió más '
+                        f'▼ Resto {fmt_pct(pr, signo=True)} — en {periodo_label} salió más '
                         f'de lo que entró.</div>'
                     )
                 render_html(
@@ -373,28 +385,50 @@ def render() -> None:
         if df_iva_gtos.empty:
             st.info("No hay datos suficientes.")
         else:
-            df_plot = df_iva_gtos.copy()
-            df_plot["mes_label"] = df_plot["periodo"].dt.strftime("%b %Y")
-            fig_bars = go.Figure()
-            fig_bars.add_trace(go.Bar(
-                x=df_plot["mes_label"], y=df_plot["ingresos"],
-                name="Ingresos", marker_color=COLOR_INGRESO,
-            ))
-            fig_bars.add_trace(go.Bar(
-                x=df_plot["mes_label"], y=df_plot["gastos"],
-                name="Gastos", marker_color=COLOR_GASTO,
-            ))
-            fig_bars.update_layout(
-                barmode="group", height=340,
-                margin=dict(l=20, r=40, t=10, b=20),
-                yaxis_title="ARS",
-                legend=dict(orientation="h", y=1.1),
-            )
-            st.plotly_chart(fig_bars, width="stretch")
+            _grafico_ingresos_gastos(df_iva_gtos, anio_sel, hoy)
 
     # ---------- Gráfico 3: Distribución por categoría ----------
 
-    _grafico_categorias(df_cat, cats, periodo_label)
+    _grafico_categorias(c["df_cat"], c["df_cat_consumo"], cats, periodo_label)
+
+
+def _grafico_ingresos_gastos(df_iva_gtos: pd.DataFrame, anio_sel: int, hoy: pd.Timestamp) -> None:
+    """Barras de ingresos vs gastos por mes, con meses en español.
+
+    Los meses anteriores son cerrados; el mes en curso (si es del año mostrado)
+    va rayado y rotulado «en curso»: está incompleto.
+    """
+    df_plot = df_iva_gtos.copy()
+    mes_actual = hoy.replace(day=1)
+    if anio_sel == hoy.year and mes_actual not in set(df_plot["periodo"]):
+        df_plot = pd.concat([df_plot, pd.DataFrame(
+            [{"periodo": mes_actual, "ingresos": 0.0, "gastos": 0.0}])],
+            ignore_index=True)
+    df_plot = df_plot.sort_values("periodo").reset_index(drop=True)
+    en_curso = df_plot["periodo"] == mes_actual
+    df_plot["mes_label"] = [
+        fmt_mes_corto(p) + (" (en curso)" if e else "")
+        for p, e in zip(df_plot["periodo"], en_curso)
+    ]
+    patron = ["/" if e else "" for e in en_curso]
+    fig_bars = go.Figure()
+    for col, nombre, color in (("ingresos", "Ingresos", COLOR_INGRESO),
+                               ("gastos", "Gastos", COLOR_GASTO)):
+        fig_bars.add_trace(go.Bar(
+            x=df_plot["mes_label"], y=df_plot[col], name=nombre,
+            marker=dict(color=color, pattern=dict(shape=patron, fgcolor="#09090B",
+                                                  bgcolor=color, size=6)),
+        ))
+    fig_bars.update_layout(
+        barmode="group", height=340,
+        margin=dict(l=20, r=50, t=10, b=30),
+        yaxis_title="ARS",
+        legend=dict(orientation="h", y=1.1),
+    )
+    fig_bars.update_xaxes(automargin=True)
+    st.plotly_chart(fig_bars, width="stretch")
+    st.caption("Meses cerrados" + (
+        "; el mes en curso (rayado) está incompleto." if en_curso.any() else "."))
 
 
 @st.fragment
@@ -453,79 +487,77 @@ def _grafico_caja(db_path, user_id: int, workspace_id: Optional[int]) -> None:
                 ))
             fig_caja.update_layout(
                 height=380,
-                margin=dict(l=20, r=20, t=10, b=20),
+                margin=dict(l=20, r=50, t=10, b=30),
                 xaxis_title=None,
                 yaxis_title="ARS",
                 hovermode="x unified",
                 legend=dict(orientation="h", y=1.08),
             )
+            eje_fechas_en_espanol(fig_caja, df_caja["fecha"].min(), df_caja["fecha"].max())
             st.plotly_chart(fig_caja, width="stretch")
 
 
 @st.fragment
-def _grafico_categorias(df_cat: pd.DataFrame, cats: dict, periodo_label: str) -> None:
-    """Gasto por categoría. Fragmento: "Agrupar por" redibuja solo la dona.
-    Trabaja sobre lo ya calculado: no lee la base."""
+def _grafico_categorias(df_con: pd.DataFrame, df_consumo: pd.DataFrame, cats: dict,
+                        periodo_label: str) -> None:
+    """Gasto por categoría: barras horizontales de mayor a menor, un color por
+    categoría y el monto + % escritos en cada barra. Fragmento: los toggles
+    redibujan solo este gráfico. Trabaja sobre lo ya calculado: no lee la base.
+
+    Las inversiones son ahorro, no consumo: quedan afuera salvo que se active
+    «Incluir inversiones» (apagado por defecto)."""
     with st.container(border=True):
-        st.subheader(f"Gasto por categoría — {periodo_label}")
+        c_tit, c_inv = st.columns([3, 1], vertical_alignment="center")
+        c_tit.subheader(f"Gasto por categoría — {periodo_label}")
+        incluir_inv = c_inv.toggle(
+            "Incluir inversiones", value=False, key="cat_incluir_inv",
+            help="Las inversiones son ahorro, no consumo. Apagado, el gráfico "
+                 "muestra solo gasto de consumo y los % no se distorsionan.",
+        )
+        df_cat = df_con if incluir_inv else df_consumo
         if df_cat.empty:
             st.info("Sin gastos registrados.")
+            return
+        # Toggle: agrupar por motivo (detalle fino) o por subcategoría.
+        agrupar_por = st.segmented_control(
+            "Agrupar por",
+            options=["Motivo", "Subcategoría"],
+            default="Motivo",
+            key="donut_agrupar_por",
+            label_visibility="collapsed",
+        ) or "Motivo"
+
+        if agrupar_por == "Subcategoría":
+            df_b = df_cat.copy()
+            df_b["nombre"] = df_b["motivo"].map(
+                lambda m: (cats.get(m, ("", None))[1]) or "Sin subcategoría"
+            )
+            df_b = df_b.groupby("nombre", as_index=False)["gasto"].sum()
         else:
-            # Toggle: agrupar por motivo (detalle fino) o por subcategoría
-            # (agregado más legible). Mapeo motivo → subcategoría desde
-            # cats_full y reagrupo si el usuario elige subcategoría.
-            agrupar_por = st.segmented_control(
-                "Agrupar por",
-                options=["Motivo", "Subcategoría"],
-                default="Motivo",
-                key="donut_agrupar_por",
-                label_visibility="collapsed",
-            ) or "Motivo"
+            df_b = df_cat.rename(columns={"motivo": "nombre"})[["nombre", "gasto"]]
 
-            if agrupar_por == "Subcategoría":
-                # mapping motivo → (grupo, subcat) ya está en `cats`
-                df_pie = df_cat.copy()
-                df_pie["subcategoria"] = df_pie["motivo"].map(
-                    lambda m: (cats.get(m, ("", None))[1]) or "Sin subcategoría"
-                )
-                # reagrupar por grupo + subcategoría
-                df_pie = (
-                    df_pie.groupby(["subcategoria", "grupo"], as_index=False)["gasto"]
-                    .sum()
-                    .sort_values("gasto", ascending=False)
-                )
-                names_col = "subcategoria"
-            else:
-                df_pie = df_cat
-                names_col = "motivo"
-
-            fig_pie = px.pie(
-                df_pie,
-                values="gasto", names=names_col,
-                color="grupo",
-                color_discrete_map=COLOR_POR_GRUPO,
-                hole=0.5,
-            )
-            # En mobile las etiquetas "outside" se solapan. Las metemos
-            # adentro de la rebanada y dejamos solo el % (el nombre va en la
-            # leyenda). uniformtext oculta las rebanadas muy chicas.
-            fig_pie.update_traces(
-                textposition="inside",
-                textinfo="percent",
-                insidetextorientation="radial",
-                hovertemplate="<b>%{label}</b><br>%{value:,.0f} ARS<br>%{percent}<extra></extra>",
-            )
-            fig_pie.update_layout(
-                height=460,
-                margin=dict(l=10, r=10, t=10, b=20),
-                legend=dict(
-                    orientation="h",
-                    y=-0.05,
-                    x=0.5,
-                    xanchor="center",
-                    font=dict(size=11),
-                ),
-                uniformtext_minsize=11,
-                uniformtext_mode="hide",
-            )
-            st.plotly_chart(fig_pie, width="stretch")
+        # Los reintegros (gasto negativo) no se dibujan como barra.
+        df_b = df_b[df_b["gasto"] > 0].sort_values("gasto", ascending=False)
+        if df_b.empty:
+            st.info("Sin gastos registrados.")
+            return
+        total = float(df_b["gasto"].sum())
+        pcts = df_b["gasto"] / total * 100
+        colores = [PALETA_CATEGORIAS[i % len(PALETA_CATEGORIAS)] for i in range(len(df_b))]
+        textos = [f"{fmt_ars_corto(g)} · {fmt_pct(p)}" for g, p in zip(df_b["gasto"], pcts)]
+        fig = go.Figure(go.Bar(
+            x=df_b["gasto"], y=df_b["nombre"], orientation="h",
+            marker_color=colores, text=textos, textposition="outside",
+            cliponaxis=False,
+            customdata=pcts,
+            hovertemplate="<b>%{y}</b><br>%{x:,.0f} ARS<br>%{customdata:.1f}%<extra></extra>",
+        ))
+        fig.update_layout(
+            height=max(280, 38 * len(df_b) + 60),
+            margin=dict(l=10, r=130, t=10, b=20),
+            xaxis_title=None, yaxis_title=None, showlegend=False,
+            yaxis=dict(autorange="reversed", automargin=True),
+        )
+        st.plotly_chart(fig, width="stretch")
+        st.caption(f"Total del gráfico: {fmt_ars(total)}"
+                   + (" (incluye inversiones)." if incluir_inv else " (consumo, sin inversiones)."))

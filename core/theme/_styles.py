@@ -12,7 +12,7 @@ Tokens principales:
     --cs-border-soft: #27272A66 (#27272A / 40 %)
     --cs-text:    #E4E4E7  texto base
     --cs-text-mid: #A1A1AA  texto secundario
-    --cs-text-dim: #71717A  texto muted / metadata
+    --cs-text-dim: #9CA3AF  texto muted / metadata (subido de #71717A: fechas, notas y ayudas se leían poco)
     --cs-accent:  #8B5CF6  violeta — acentos IA / activo / focus
     --cs-accent-light: #A78BFA  hover
     --cs-positive: #10B981  esmeralda — ingresos / activos
@@ -56,7 +56,7 @@ _FONTS_IMPORT = """
     --cs-border-soft: rgba(39, 39, 42, 0.4);
     --cs-text: #E4E4E7;
     --cs-text-mid: #A1A1AA;
-    --cs-text-dim: #71717A;
+    --cs-text-dim: #9CA3AF;
     --cs-accent: #8B5CF6;
     --cs-accent-light: #A78BFA;
     --cs-accent-bg: rgba(139, 92, 246, 0.10);
@@ -176,10 +176,28 @@ h3 { font-weight: 600; color: #E4E4E7; }
     border-color: rgba(139, 92, 246, 0.30);
 }
 
+/* Las tarjetas del hero (Resultado, Saldo, Fondo) con la misma altura. */
+.st-key-kpi_hero [data-testid="stHorizontalBlock"] {
+    align-items: stretch;
+}
+.st-key-kpi_hero [data-testid="stColumn"] > [data-testid="stVerticalBlock"],
+.st-key-kpi_hero [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:first-child,
+.st-key-kpi_hero [data-testid="stColumn"] [data-testid="stMetric"] {
+    height: 100%;
+}
+
 /* ============================================================
    2c. Inicio (Fase C): la semana y las tareas pendientes.
    Contenedores con key → clases .st-key-*; sin clases emotion.
    ============================================================ */
+
+/* Login: logo, título, pestañas y formulario en una columna angosta y centrada. */
+.st-key-login_card {
+    max-width: 420px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+}
 
 /* El saldo de la cuenta: el número "rey" del Inicio, solo en su bloque. */
 .st-key-inicio_saldo [data-testid="stMetric"] {
@@ -219,6 +237,21 @@ h3 { font-weight: 600; color: #E4E4E7; }
     letter-spacing: 0.06em;
 }
 
+.cs-dia .cs-chip {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.55rem;
+    border: 1px solid var(--cs-border);
+    border-radius: 999px;
+    background: var(--cs-bg-1);
+    color: var(--cs-text-mid);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    vertical-align: 1px;
+}
+
 .cs-dia .cs-hoy {
     color: var(--cs-accent-light);
 }
@@ -251,8 +284,9 @@ h3 { font-weight: 600; color: #E4E4E7; }
    3. Botones primarios: gradient violet (Cosmic Slate IA accent)
    ============================================================ */
 
-[data-testid="stButton"] button[kind="primary"],
-[data-testid="stFormSubmitButton"] button[kind="primary"] {
+[data-testid="stButton"] button[kind^="primary"],
+[data-testid="stDownloadButton"] button[kind^="primary"],
+[data-testid="stFormSubmitButton"] button[kind^="primary"] {
     background: linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%);
     color: #FFFFFF !important;
     font-weight: 600;
@@ -262,22 +296,24 @@ h3 { font-weight: 600; color: #E4E4E7; }
     border-radius: 8px;
 }
 
-[data-testid="stButton"] button[kind="primary"]:hover,
-[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
+[data-testid="stButton"] button[kind^="primary"]:hover,
+[data-testid="stDownloadButton"] button[kind^="primary"]:hover,
+[data-testid="stFormSubmitButton"] button[kind^="primary"]:hover {
     background: linear-gradient(135deg, #A78BFA 0%, #818CF8 100%);
     color: #FFFFFF !important;
     box-shadow: 0 0 20px 0 rgba(139, 92, 246, 0.35);
     transform: translateY(-1px);
 }
 
-[data-testid="stButton"] button[kind="primary"]:active,
-[data-testid="stFormSubmitButton"] button[kind="primary"]:active {
+[data-testid="stButton"] button[kind^="primary"]:active,
+[data-testid="stFormSubmitButton"] button[kind^="primary"]:active {
     transform: translateY(0);
 }
 
 /* Botones secundarios: outline zinc */
-[data-testid="stButton"] button:not([kind="primary"]),
-[data-testid="stFormSubmitButton"] button:not([kind="primary"]) {
+[data-testid="stButton"] button:not([kind^="primary"]),
+[data-testid="stDownloadButton"] button:not([kind^="primary"]),
+[data-testid="stFormSubmitButton"] button:not([kind^="primary"]) {
     background: #18181B;
     color: #E4E4E7;
     border: 1px solid #27272A;
@@ -285,8 +321,8 @@ h3 { font-weight: 600; color: #E4E4E7; }
     transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-[data-testid="stButton"] button:not([kind="primary"]):hover,
-[data-testid="stFormSubmitButton"] button:not([kind="primary"]):hover {
+[data-testid="stButton"] button:not([kind^="primary"]):hover,
+[data-testid="stFormSubmitButton"] button:not([kind^="primary"]):hover {
     border-color: rgba(139, 92, 246, 0.5);
     background: #1C1C20;
     color: #FFFFFF;

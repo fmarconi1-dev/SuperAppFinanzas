@@ -73,8 +73,9 @@ def formatear_variacion(v: Optional[float]) -> Optional[str]:
     """
     if v is None:
         return None
-    signo = "+" if v >= 0 else "-"
-    return f"{signo}{abs(v):.1f}%".replace(".", ",")
+    from places.finanzas.helpers._format import fmt_pct
+    # Con signo explícito y el menos ASCII (st.metric decide flecha y color por él).
+    return fmt_pct(v, signo=True)
 
 
 def resumen_del_mes(conn: sqlite3.Connection, *, user_id: int, hoy: date) -> Optional[ResumenMes]:

@@ -9,6 +9,24 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 ---
 
+## 15 de diciembre de 2026 — Veinte arreglos de uso, de cuentas y de estética
+
+**Qué se hizo.** Una tanda grande de mejoras que pediste:
+- **Libro Diario:** el movimiento que subía el saldo pero salía en blanco (una devolución) ahora se ve, como egreso en negativo. Además hay atajos de período (7d, 15d, 30d, mes actual, rango) y una fila de totales.
+- **Mensual:** donde no hay previsión dice «Sin meta» (ya no «None» ni porcentajes gigantes). Cada fila tiene semáforo (verde, ámbar, rojo) con el criterio de cada grupo, y el gráfico se separó en Gastos e Ingresos/Inversiones para que se lea.
+- **Dashboard:** el gráfico de gasto por categoría ahora son barras de mayor a menor, cada una de su color, con el monto y el porcentaje escritos; las inversiones quedan afuera salvo que las actives. Los meses salen en español y el mes en curso se ve rayado.
+- **Desahorro:** el ingreso sigue calculándose igual que siempre, pero ahora se aclara cuánto de ese ingreso es venta de divisa o retiros (cambios de activo) y cuánto es ingreso genuino.
+- **Inicio:** botones para cargar un movimiento o crear una tarea, las tareas muestran su urgencia, los eventos de todo el día (Casa, Oficina) son etiquetas junto a la fecha, y desapareció el botón que tapaba un evento.
+- **Transacciones:** montos y motivos frecuentes en píldoras chicas, el motivo ya no arranca en «Ajuste Reconciliación», el botón dice «Agregar gasto» o «Agregar ingreso» según el motivo, y los últimos movimientos tienen colores y buscador.
+- **Todo lo demás:** login centrado, textos secundarios más claros, botón violeta solo en la acción principal (los botones de los formularios no se pintaban de violeta: ahora sí), números en formato argentino, badge del espacio activo y botón para volver a Inicio.
+
+**Para qué te sirve.** Menos errores de lectura (nada en blanco, nada inventado), menos scroll para cargar un gasto y un Inicio más útil de un vistazo.
+
+**Qué sigue.** El push y el deploy son tuyos. Los \$1 de previsión en Inversiones ya no hacen falta: ponelos en 0 en el editor de Mensual. Si en algún navegador la app se queda en «CONNECTING», avisame con cuál: no pude reproducirlo desde acá.
+
+
+---
+
 ## 14 de diciembre de 2026 — Un Secretario para alguien de la familia
 
 **Qué se hizo.**

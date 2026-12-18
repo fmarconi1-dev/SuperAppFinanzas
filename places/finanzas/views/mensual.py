@@ -16,7 +16,9 @@ from places.finanzas.core.budget import (
 )
 from core.db import connect, get_db_path
 from places.finanzas.core.metrics import load_categorias_full, load_categorias_map
-from places.finanzas.helpers._format import fmt_ars
+from places.finanzas.core.categorizer import MOTIVOS_DUAL_DESAHORRO
+from places.finanzas.helpers._format import fmt_ars, fmt_pct
+from places.finanzas.helpers import _semaforo as sem
 from core.theme._theme import COLOR_DESAHORRO, COLOR_INGRESO
 from places.finanzas.helpers._tour import render_tour_panel
 
@@ -31,16 +33,35 @@ _GRUPOS_GASTO = ("Gasto Fijo", "Gasto Variable")
 _GRUPOS_INVERSION = ("Inversion",)
 
 
-def _totales(df: pd.DataFrame) -> dict:
-    """Calcula totales agrupados con la taxonomía de Fase 2b (disjuntos)."""
-    ing_prev = df.loc[df["grupo"] == "Ingreso", "monto_previsto"].sum()
-    ing_real = df.loc[df["grupo"] == "Ingreso", "monto_real"].sum()
+def _motivos_desahorro(cats_full: dict) -> set[str]:
+    """Motivos que son cambio de activo (venta de divisa, retiro de inversiones),
+    no ingreso genuino: los de subcategoría «Desahorro» y los duales."""
+    motivos = {m for m, (_g, sub) in cats_full.items() if (sub or "") == "Desahorro"}
+    return motivos | set(MOTIVOS_DUAL_DESAHORRO)
+
+
+def _totales(df: pd.DataFrame, desahorro: set[str] | None = None) -> dict:
+    """Calcula totales agrupados con la taxonomía de Fase 2b (disjuntos).
+
+    `ing_*` conserva el criterio de siempre (todo el grupo Ingreso). Aparte,
+    `des_*` es la parte que es desahorro (cambio de activo) e `ing_gen_*` el
+    ingreso genuino (sin desahorro), para mostrarlos diferenciados.
+    """
+    es_ing = df["grupo"] == "Ingreso"
+    ing_prev = df.loc[es_ing, "monto_previsto"].sum()
+    ing_real = df.loc[es_ing, "monto_real"].sum()
+    es_des = es_ing & df["motivo"].isin(desahorro or set())
+    des_prev = df.loc[es_des, "monto_previsto"].sum()
+    des_real = df.loc[es_des, "monto_real"].sum()
     gas_prev = df.loc[df["grupo"].isin(_GRUPOS_GASTO), "monto_previsto"].sum()
     gas_real = df.loc[df["grupo"].isin(_GRUPOS_GASTO), "monto_real"].sum()
     inv_prev = df.loc[df["grupo"].isin(_GRUPOS_INVERSION), "monto_previsto"].sum()
     inv_real = df.loc[df["grupo"].isin(_GRUPOS_INVERSION), "monto_real"].sum()
     return {
         "ing_prev": float(ing_prev), "ing_real": float(ing_real),
+        "des_prev": float(des_prev), "des_real": float(des_real),
+        "ing_gen_prev": float(ing_prev - des_prev),
+        "ing_gen_real": float(ing_real - des_real),
         "gas_prev": float(gas_prev), "gas_real": float(gas_real),
         "inv_prev": float(inv_prev), "inv_real": float(inv_real),
         # Saldo mensual = entrada de cash - salida de cash (gasto + inversion).
@@ -49,73 +70,88 @@ def _totales(df: pd.DataFrame) -> dict:
     }
 
 
-def _pct_consumido(real: float, prev: float) -> float | None:
-    """% consumido = real/prev × 100. None si no hay previsión (división por 0)."""
-    if not prev:
-        return None
-    return (real / prev) * 100
+def _fila_tabla(motivo: str, sub: str, grupo: str, prev: float, real: float,
+                grupo_semaforo: str | None) -> tuple[dict, dict]:
+    """Una fila de la tabla (textos) + los colores de su semáforo.
 
-
-def _desvio_pct_100(real: float, prev: float) -> float | None:
-    if not prev:
-        return None
-    return ((real - prev) / prev) * 100
+    Sin previsión (previsto 0) el desvío % y el consumo dicen «Sin meta»: no se
+    divide por cero ni se muestra un `None`.
+    """
+    pct = sem.pct_consumido(real, prev)
+    dv = sem.desvio_pct(real, prev)
+    fila = {
+        "Motivo": motivo, "Subcategoría": sub, "Grupo": grupo,
+        "Previsión": fmt_ars(prev), "Realidad": fmt_ars(real),
+        "Desvío": fmt_ars(real - prev),
+        "Desvío %": fmt_pct(dv, signo=True) if dv is not None else sem.SIN_META,
+        "Consumido": sem.barra_texto(pct) if pct is not None else sem.SIN_META,
+    }
+    if grupo_semaforo is None:
+        color_pct = sem.GRIS
+        color_dv = sem.color_por_signo(real - prev)
+    else:
+        color_pct = sem.color_semaforo(grupo_semaforo, pct)
+        # Sin meta no hay contra qué juzgar: gris, no un rojo por gastar.
+        color_dv = color_pct
+    return fila, {"Desvío": color_dv, "Desvío %": color_pct, "Consumido": color_pct}
 
 
 def _build_display_df(
     df: pd.DataFrame, subcats_por_motivo: dict[str, str] | None = None,
-) -> pd.DataFrame:
-    """Construye la tabla con columnas mixtas: strings (montos con $1.234,56) y
-    números (para que `column_config.ProgressColumn` y `NumberColumn` rendericen
-    barras y formato de porcentaje correctamente)."""
-    base = df.copy()
-    base["_pct_real_prev"] = base.apply(
-        lambda r: _pct_consumido(r["monto_real"], r["monto_previsto"]), axis=1
-    )
-
+    desahorro: set[str] | None = None,
+) -> tuple[pd.DataFrame, list[dict]]:
+    """Tabla de Previsión vs Realidad (todo texto) y los colores del semáforo por fila."""
     subs_map = subcats_por_motivo or {}
-    subs_col = base["motivo"].map(lambda m: subs_map.get(m, "") or "—")
+    filas, colores = [], []
+    for r in df.itertuples(index=False):
+        f, c = _fila_tabla(r.motivo, subs_map.get(r.motivo, "") or "—", r.grupo,
+                           r.monto_previsto, r.monto_real, r.grupo)
+        filas.append(f)
+        colores.append(c)
 
-    rows = pd.DataFrame({
-        "Motivo": base["motivo"],
-        "Subcategoría": subs_col,
-        "Grupo": base["grupo"],
-        "Previsión": base["monto_previsto"].map(fmt_ars),
-        "Realidad": base["monto_real"].map(fmt_ars),
-        "Desvío": base["desvio_abs"].map(fmt_ars),
-        "Desvío %": base["desvio_pct"] * 100,           # numérico para NumberColumn
-        "Consumido": base["_pct_real_prev"],            # numérico para ProgressColumn
-    })
+    t = _totales(df, desahorro)
+    for nombre, grupo_sem, prev, real in (
+        ("TOTAL INGRESOS", "Ingreso", t["ing_prev"], t["ing_real"]),
+        ("TOTAL GASTOS (consumo)", "Gasto Fijo", t["gas_prev"], t["gas_real"]),
+        ("TOTAL INVERSIÓN / AHORRO", "Inversion", t["inv_prev"], t["inv_real"]),
+    ):
+        f, c = _fila_tabla(nombre, "", "", prev, real, grupo_sem)
+        filas.append(f)
+        colores.append(c)
+    # Saldo mensual: sin % (no es una meta de gasto), solo el signo del desvío.
+    f, c = _fila_tabla("SALDO MENSUAL", "", "", t["saldo_prev"], t["saldo_real"], None)
+    f["Desvío %"] = ""
+    f["Consumido"] = ""
+    filas.append(f)
+    colores.append({"Desvío": c["Desvío"], "Desvío %": sem.GRIS, "Consumido": sem.GRIS})
+    return pd.DataFrame(filas), colores
 
-    # Totales (preservan numeric en las dos últimas columnas).
-    t = _totales(df)
-    totales = pd.DataFrame([
-        {"Motivo": "TOTAL INGRESOS", "Subcategoría": "", "Grupo": "",
-         "Previsión": fmt_ars(t["ing_prev"]),
-         "Realidad": fmt_ars(t["ing_real"]),
-         "Desvío": fmt_ars(t["ing_real"] - t["ing_prev"]),
-         "Desvío %": _desvio_pct_100(t["ing_real"], t["ing_prev"]),
-         "Consumido": _pct_consumido(t["ing_real"], t["ing_prev"])},
-        {"Motivo": "TOTAL GASTOS (consumo)", "Subcategoría": "", "Grupo": "",
-         "Previsión": fmt_ars(t["gas_prev"]),
-         "Realidad": fmt_ars(t["gas_real"]),
-         "Desvío": fmt_ars(t["gas_real"] - t["gas_prev"]),
-         "Desvío %": _desvio_pct_100(t["gas_real"], t["gas_prev"]),
-         "Consumido": _pct_consumido(t["gas_real"], t["gas_prev"])},
-        {"Motivo": "TOTAL INVERSIÓN / AHORRO", "Subcategoría": "", "Grupo": "",
-         "Previsión": fmt_ars(t["inv_prev"]),
-         "Realidad": fmt_ars(t["inv_real"]),
-         "Desvío": fmt_ars(t["inv_real"] - t["inv_prev"]),
-         "Desvío %": _desvio_pct_100(t["inv_real"], t["inv_prev"]),
-         "Consumido": _pct_consumido(t["inv_real"], t["inv_prev"])},
-        {"Motivo": "SALDO MENSUAL", "Subcategoría": "", "Grupo": "",
-         "Previsión": fmt_ars(t["saldo_prev"]),
-         "Realidad": fmt_ars(t["saldo_real"]),
-         "Desvío": fmt_ars(t["saldo_real"] - t["saldo_prev"]),
-         "Desvío %": None,
-         "Consumido": None},
-    ])
-    return pd.concat([rows, totales], ignore_index=True)
+
+def _estilo_semaforo(tabla: pd.DataFrame, colores: list[dict]):
+    """Styler que pinta Desvío, Desvío % y Consumido con el color de cada fila."""
+    def _pintar(col: pd.Series) -> list[str]:
+        return [f"color: {colores[i][col.name]}; font-weight: 600" for i in range(len(col))]
+    return tabla.style.apply(_pintar, subset=["Desvío", "Desvío %", "Consumido"])
+
+
+def _grafico_comparativa(d: pd.DataFrame, titulo_vacio: str) -> None:
+    """Barras Previsión vs Realidad de un subconjunto de categorías."""
+    if d.empty:
+        st.caption(titulo_vacio)
+        return
+    fig = go.Figure()
+    fig.add_trace(go.Bar(x=d["motivo"], y=d["monto_previsto"],
+                         name="Previsión", marker_color=COLOR_INGRESO))
+    fig.add_trace(go.Bar(x=d["motivo"], y=d["monto_real"],
+                         name="Realidad", marker_color=COLOR_DESAHORRO))
+    fig.update_layout(
+        barmode="group", height=380,
+        margin=dict(l=20, r=40, t=10, b=20),
+        yaxis_title="ARS", xaxis_tickangle=-30,
+        legend=dict(orientation="h", y=1.1),
+    )
+    fig.update_xaxes(automargin=True)
+    st.plotly_chart(fig, width="stretch")
 
 
 def render() -> None:
@@ -165,79 +201,78 @@ def render() -> None:
     # ---------- Tabla con totales y barras de progreso ----------
 
     st.subheader(f"Previsión vs Realidad — {_MESES_ES[mes]} {anio}")
-    df_disp = _build_display_df(df, subcats_por_motivo=subcats_por_motivo)
+    desahorro = _motivos_desahorro(cats_full)
+    df_disp, colores = _build_display_df(
+        df, subcats_por_motivo=subcats_por_motivo, desahorro=desahorro)
     st.dataframe(
-        df_disp, width="stretch", hide_index=True,
+        _estilo_semaforo(df_disp, colores), width="stretch", hide_index=True,
         height=min(600, 38 * (len(df_disp) + 1)),
         column_config={
-            "Desvío %": st.column_config.NumberColumn(
-                "Desvío %",
-                help="Diferencia % entre realidad y previsión. "
-                     "Positivo = real arriba de lo previsto.",
-                format="%+.1f%%",
-            ),
-            "Consumido": st.column_config.ProgressColumn(
-                "Consumido",
-                help="Realidad como % de la previsión. Si supera 100%, te "
-                     "pasaste del presupuesto (en gastos) o lo superaste "
-                     "(en ingresos / inversión).",
-                min_value=0.0,
-                max_value=150.0,
-                format="%.0f%%",
-            ),
+            "Motivo": st.column_config.TextColumn("Motivo", width=170),
+            "Subcategoría": st.column_config.TextColumn("Subcategoría", width=110),
+            "Grupo": st.column_config.TextColumn("Grupo", width=115),
+            "Previsión": st.column_config.TextColumn("Previsión", width=115),
+            "Realidad": st.column_config.TextColumn("Realidad", width=115),
+            "Desvío": st.column_config.TextColumn("Desvío", width=115),
+            "Desvío %": st.column_config.TextColumn(
+                "Desvío %", width=100,
+                help="Diferencia % entre realidad y previsión. Sin previsión "
+                     "dice «Sin meta». Verde = bien, ámbar = atención, rojo = mal "
+                     "(en gastos, pasarse es malo; en ingresos e inversión, "
+                     "quedarse corto)."),
+            "Consumido": st.column_config.TextColumn(
+                "Consumido", width=160,
+                help="Realidad como % de la previsión. Mismo semáforo que Desvío %."),
         },
     )
 
     # ---------- Gráfico barras agrupadas ----------
+    # Ingresos grandes y gastos chicos en el mismo eje aplastaban las barras de
+    # gastos contra el cero: dos vistas, cada una con su escala.
 
     st.subheader("Comparativa por categoría")
-    fig = go.Figure()
-    fig.add_trace(go.Bar(
-        x=df["motivo"], y=df["monto_previsto"],
-        name="Previsión", marker_color=COLOR_INGRESO,
-    ))
-    fig.add_trace(go.Bar(
-        x=df["motivo"], y=df["monto_real"],
-        name="Realidad", marker_color=COLOR_DESAHORRO,
-    ))
-    fig.update_layout(
-        barmode="group", height=420,
-        margin=dict(l=20, r=20, t=10, b=20),
-        yaxis_title="ARS",
-        xaxis_tickangle=-30,
-        legend=dict(orientation="h", y=1.1),
-    )
-    st.plotly_chart(fig, width="stretch")
+    tab_gastos, tab_ingresos = st.tabs(["Gastos", "Ingresos e Inversiones"])
+    with tab_gastos:
+        _grafico_comparativa(
+            df[df["grupo"].map(sem.es_de_gasto)], "Sin gastos este mes.")
+    with tab_ingresos:
+        _grafico_comparativa(
+            df[~df["grupo"].map(sem.es_de_gasto)], "Sin ingresos ni inversiones este mes.")
 
     # ---------- Resumen del mes ----------
 
-    t = _totales(df)
+    t = _totales(df, desahorro)
 
+    # Cada métrica en una tarjeta compacta (Real, Previsto y Desvío juntos) y
+    # siempre en grilla de 2 columnas: no se apilan a ancho completo.
     st.subheader("Resumen del mes")
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        st.metric("Ingresos previstos", fmt_ars(t["ing_prev"]))
-        st.metric("Ingresos reales", fmt_ars(t["ing_real"]),
-                  delta=fmt_ars(t["ing_real"] - t["ing_prev"]))
-    with c2:
-        st.metric("Gastos previstos (consumo)", fmt_ars(t["gas_prev"]))
-        # delta inverso: gastar más es malo → rojo.
-        st.metric("Gastos reales (consumo)", fmt_ars(t["gas_real"]),
-                  delta=fmt_ars(t["gas_real"] - t["gas_prev"]),
-                  delta_color="inverse")
-    with c3:
-        st.metric("Inversión / Ahorro previsto", fmt_ars(t["inv_prev"]))
-        # delta normal: invertir más que lo previsto es bueno → verde.
-        st.metric("Inversión / Ahorro real", fmt_ars(t["inv_real"]),
-                  delta=fmt_ars(t["inv_real"] - t["inv_prev"]))
 
-    # Línea final: saldo del mes (cash neto).
-    st.divider()
-    c1, c2 = st.columns(2)
-    c1.metric("Saldo mensual previsto", fmt_ars(t["saldo_prev"]),
-              help="Ingresos − Gastos − Inversión. Cuánto cash neto te queda al final del mes.")
-    c2.metric("Saldo mensual real", fmt_ars(t["saldo_real"]),
-              delta=fmt_ars(t["saldo_real"] - t["saldo_prev"]))
+    def _tarjeta(col, titulo, real, prev, inverso=False, ayuda=None):
+        with col.container(border=True):
+            st.metric(titulo, fmt_ars(real), delta=fmt_ars(real - prev),
+                      delta_color="inverse" if inverso else "normal", help=ayuda)
+            st.caption(f"Previsto: {fmt_ars(prev)}")
+
+    g1, g2 = st.columns(2)
+    _tarjeta(g1, "Ingresos", t["ing_real"], t["ing_prev"])
+    # delta inverso: gastar más es malo → rojo.
+    _tarjeta(g2, "Gastos (consumo)", t["gas_real"], t["gas_prev"], inverso=True)
+    g3, g4 = st.columns(2)
+    # delta normal: invertir más que lo previsto es bueno → verde.
+    _tarjeta(g3, "Inversión / Ahorro", t["inv_real"], t["inv_prev"])
+    _tarjeta(g4, "Saldo mensual", t["saldo_real"], t["saldo_prev"],
+             ayuda="Ingresos − Gastos − Inversión. Cuánto cash neto te queda al final del mes.")
+
+    if t["des_real"] or t["des_prev"]:
+        # Desahorro = cambio de activo (venta de divisa, retiro de inversiones):
+        # entra plata, pero no es un ingreso genuino.
+        with st.container(border=True):
+            d1, d2 = st.columns(2)
+            d1.metric("De los ingresos, desahorro", fmt_ars(t["des_real"]),
+                      help="Venta de divisa / retiro de inversiones: cambios de "
+                           "activo, no ingresos genuinos.")
+            d2.metric("Ingreso genuino (sin desahorro)", fmt_ars(t["ing_gen_real"]),
+                      delta=fmt_ars(t["ing_gen_real"] - t["ing_gen_prev"]))
 
     # ---------- Editor de previsiones ----------
 

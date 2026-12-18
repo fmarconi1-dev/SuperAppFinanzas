@@ -44,6 +44,36 @@ class Tarea:
     vence: Optional[date]
     vencida: bool
     detalle: str            # "vencida mié 14/10" · "vence dom 25/10" · ""
+    urgencia: str = ""      # "vencida" · "hoy" · "pronto" (≤ 3 días) · "normal" · ""
+
+
+def _normalizar(texto: str) -> str:
+    return " ".join(str(texto).lower().replace(",", " ").split())
+
+
+def ubicacion_para_mostrar(titulo: str, ubicacion: str) -> str:
+    """La ubicación, salvo que repita lo que ya dice el título (o al revés).
+
+    Un evento «Oficina» con ubicación «Oficina» o «Casa» con «Casa, Av. X 123»
+    mostraba el mismo texto dos veces; si una contiene a la otra, no se repite.
+    """
+    if not ubicacion:
+        return ""
+    t, u = _normalizar(titulo), _normalizar(ubicacion)
+    if not u or u == t or u in t or t in u:
+        return ""
+    return ubicacion
+
+
+def urgencia_de(vence: Optional[date], hoy: date) -> str:
+    """Qué tan cerca está el vencimiento de una tarea."""
+    if vence is None:
+        return ""
+    if vence < hoy:
+        return "vencida"
+    if vence == hoy:
+        return "hoy"
+    return "pronto" if (vence - hoy).days <= 3 else "normal"
 
 
 def _fecha(valor: str) -> date:
@@ -70,7 +100,8 @@ def dias_de_la_semana(eventos: list[dict], hoy: date) -> list[Dia]:
         por_dia[dia].eventos.append(Evento(
             hora=hora,
             titulo=str(ev.get("titulo") or "(sin título)"),
-            ubicacion=str(ev.get("ubicacion") or ""),
+            ubicacion=ubicacion_para_mostrar(str(ev.get("titulo") or ""),
+                                             str(ev.get("ubicacion") or "")),
             hasta=fin if fin > dia else None,
         ))
     return [por_dia[d] for d in sorted(por_dia)]
@@ -92,7 +123,8 @@ def tareas_ordenadas(tareas: list[dict], hoy: date) -> list[Tarea]:
             detalle = f"vence {dia_corto(vence, hoy)}"
         salida.append(Tarea(id=str(t.get("id", "")), lista_id=str(t.get("lista_id", "")),
                             titulo=str(t.get("titulo") or "(sin título)"),
-                            vence=vence, vencida=vencida, detalle=detalle))
+                            vence=vence, vencida=vencida, detalle=detalle,
+                            urgencia=urgencia_de(vence, hoy)))
     # Orden estable: a igual grupo y fecha queda el orden de Google Tasks (el
     # que Franco arma a mano), no el alfabético.
     salida.sort(key=lambda t: (0 if t.vencida else 1 if t.vence else 2, t.vence or date.max))

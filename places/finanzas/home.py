@@ -11,6 +11,7 @@ from importlib import import_module
 import streamlit as st
 
 from core import workspaces_ui
+from core.navegacion import CLAVE_IR_A, ir_a
 from core.db import connect, get_config
 from core.workspaces import ensure_personal_workspace
 from places.finanzas.views import onboarding
@@ -39,7 +40,7 @@ CLAVE_PESTANA = "finanzas_pestana"
 #: limpieza (lo documenta Streamlit). Solo filtros: un botón no se puede
 #: asignar, y un formulario a medio llenar se pierde a propósito.
 FILTROS_QUE_PERSISTEN = ("dash_periodo", "dash_anio", "ma_ventanas",
-                         "donut_agrupar_por", "diario_dias")
+                         "donut_agrupar_por", "cat_incluir_inv", "diario_preset", "diario_rango")
 
 
 def _user_completo_onboarding(user_id: int) -> bool:
@@ -69,9 +70,15 @@ def render() -> None:
         )
         return
 
-    st.title(":material/account_balance_wallet: Finanzas")
-    if st.session_state.get("active_workspace_kind") == "familiar":
+    c_tit, c_esp, c_volver = st.columns([3, 3, 2], vertical_alignment="center")
+    c_tit.title(":material/account_balance_wallet: Finanzas")
+    # El espacio activo, siempre a la vista (Personal o compartido): evita
+    # cargar un gasto en la caja equivocada.
+    with c_esp:
         workspaces_ui.render_badge(grande=True)
+    if c_volver.button("Volver a Inicio", icon=":material/arrow_back:",
+                       key="finanzas_volver_inicio", width="stretch"):
+        ir_a("inicio")
 
     # Solo corre la pestaña abierta (`on_change="rerun"` + `.open`). Antes
     # corrían las cinco en cada click, se viera la que se viera: 1,2 s por
@@ -80,6 +87,11 @@ def render() -> None:
     for clave in FILTROS_QUE_PERSISTEN:
         if clave in st.session_state:
             st.session_state[clave] = st.session_state[clave]
+    # Venía de un botón de Inicio («Cargar movimiento», «detalle completo»):
+    # abrir esa pestaña. Se aplica antes de crear el widget de las pestañas.
+    destino = st.session_state.pop(CLAVE_IR_A, None)
+    if destino in PESTANAS:
+        st.session_state[CLAVE_PESTANA] = destino
     pestanas = st.tabs(list(PESTANAS), key=CLAVE_PESTANA, on_change="rerun")
     for pestana, vista in zip(pestanas, PESTANAS.values()):
         if pestana.open:

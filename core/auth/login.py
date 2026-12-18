@@ -130,8 +130,11 @@ def _render_signup_form() -> None:
 
 def render() -> None:
     """Pantalla de login + signup en tabs. Si el login es exitoso, hace rerun."""
-    _, c, _ = st.columns([1, 2, 1])
-    with c:
+    # Un contenedor angosto y centrado por CSS (`.st-key-login_card`, 420 px).
+    # Antes eran `st.columns([1, 2, 1])`, pero en pantallas de 641–1024 px la
+    # regla responsive fuerza las columnas a 45 % y el bloque quedaba corrido
+    # a la derecha.
+    with st.container(key="login_card"):
         # Hero: logo (st.image, sobrevive al sanitizer) + título + tagline.
         render_logo(72)
         render_html(

@@ -211,7 +211,7 @@ def test_la_app_abre_en_inicio(base):
 
 def test_la_marca_es_secretario():
     app = (RAIZ / "app.py").read_text(encoding="utf-8")
-    assert 'page_title="Secretario"' in app
+    assert 'page_title="Secretario | Finanzas"' in app
     assert ">\n                    Secretario\n" in (RAIZ / "core/auth/login.py").read_text(encoding="utf-8")
 
 

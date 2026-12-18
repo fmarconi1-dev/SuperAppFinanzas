@@ -82,9 +82,11 @@ _MOBILE_CSS = """
 
 /* ----- Tablet (641-1024px) ----- */
 @media (min-width: 641px) and (max-width: 1024px) {
-    /* Columnas de 4 en tablet → 2 por fila usando flex-wrap. */
-    [data-testid="column"],
-    [data-testid="stColumn"] {
+    /* Filas de 4 o más columnas en tablet → 2 por fila usando flex-wrap.
+       Solo esas: con 2 o 3 columnas la regla rompía el layout (los 3 KPIs de
+       Inicio quedaban 2 + 1, y el login [1, 2, 1] se corría a la derecha). */
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4)) > [data-testid="stColumn"],
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="column"]:nth-child(4)) > [data-testid="column"] {
         min-width: 45%;
         flex: 1 1 45% !important;
     }

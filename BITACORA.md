@@ -493,3 +493,14 @@ Franco pidió algo más corto que el importador con LLM (M4) y terminó tomando 
 **Por qué:** …
 **Estado al cierre:** …
 -->
+
+## 2026-12-15 — Veinte mejoras de bugs, lógica, visualización y usabilidad (Claude, Sonnet 5.5)
+
+- **Libro Diario:** las devoluciones (`pasivos` negativo) se muestran en Egreso con su signo (antes `v > 0` las dejaba en blanco); presets 7d/15d/30d/mes actual/rango (`libro_diario(desde, hasta)`); fila TOTAL.
+- **Mensual:** «Sin meta» en vez de `None`/división por cero; semáforo por grupo (`helpers/_semaforo.py`, módulo puro); gráfico en pestañas Gastos / Ingresos e Inversiones; resumen en tarjetas de 2 columnas; ingreso genuino y desahorro aparte (aditivo: `ingreso_anual` y el export Excel no cambian).
+- **Dashboard:** gasto por categoría en barras horizontales sin inversiones por defecto (toggle); meses en español (`helpers/_graficos.py`, `fmt_mes_corto`); mes en curso rayado; alturas del hero.
+- **Formato argentino** unificado (`fmt_usd`, `fmt_pct`). **CSS:** `kind^="primary"` (los `st.form_submit_button` eran `primaryFormSubmit` y quedaban grises), `--cs-text-dim` a `#9CA3AF`, login en `.st-key-login_card`, y la regla de tablet solo para filas de 4+ columnas (rompía login y KPIs de Inicio).
+- **Inicio / navegación:** `core/navegacion.py` (`ir_a`), accesos rápidos, urgencia de tareas, etiquetas de todo el día, ubicación sin repetir. **Finanzas:** badge del espacio siempre visible + volver a Inicio.
+- **Transacciones:** píldoras, motivo por defecto = el más usado, motivo fuera del formulario (el botón cambia a «Agregar ingreso»), montos redondos, buscador y filtros (`buscar_movimientos`). **Configuración:** fondo USD editable, «Guardar» siempre visible.
+- `page_title="Secretario | Finanzas"`. Dockerfile/nginx no se tocaron: ya tenían headless, websocket y timeouts. Suite: 1225 passed.
+

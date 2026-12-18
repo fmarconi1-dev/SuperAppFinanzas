@@ -45,7 +45,7 @@ def activar_desde_sesion(conn: sqlite3.Connection) -> dict:
 
 def _chip(kind: str, nombre: str, label: str, grande: bool) -> str:
     color = _COLOR_FAMILIAR if kind == "familiar" else _COLOR_PERSONAL
-    texto = f"Espacio compartido · {nombre}" if kind == "familiar" else "Espacio personal"
+    texto = f"Espacio: {nombre}" if kind == "familiar" else "Espacio: Personal"
     quien = f" — cargás como <b>{label}</b>" if kind == "familiar" else ""
     fs = "0.95rem" if grande else "0.8rem"
     pad = "8px 14px" if grande else "4px 10px"

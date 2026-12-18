@@ -25,6 +25,7 @@ from core.api.google import AgendaNoDisponible, AgendaRechazo, ClienteAgenda
 from core.api.vinculos import es_duenio
 from core.context import get_current_workspace_id, set_current_user_id, set_current_workspace_id
 from core.db import connect, get_db_path, version_datos
+from core.navegacion import ir_a
 from places.finanzas import home as finanzas_home
 from places.finanzas.core.comandos import ZONA, pesos
 from places.finanzas.helpers._html import render_html
@@ -90,7 +91,9 @@ def _render_movimientos(filas: list[dict]) -> None:
             "</div>"
         )
     render_html('<div role="list" aria-label="Últimos movimientos">' + "".join(renglones) + "</div>")
-    st.caption("El detalle completo está en **Finanzas**.")
+    if st.button("Ver el detalle completo en Finanzas", icon=":material/arrow_forward:",
+                 key="inicio_ver_detalle"):
+        ir_a("finanzas", pestana=":material/menu_book: Diario")
 
 
 @st.cache_data(max_entries=32, show_spinner=False)
@@ -136,14 +139,27 @@ def _completar(cliente: ClienteAgenda, tarea: sm.Tarea, clave: str) -> None:
 
 
 def _render_semana(dias: list[sm.Dia]) -> None:
+    """La semana por día. Los eventos «Todo el día» (Casa, Oficina…) se repiten
+    todos los días: van como etiquetas junto a la fecha, para que lo que tiene
+    horario puntual sea lo que destaca."""
     if not dias:
         st.caption("Sin eventos de hoy a 7 días.")
         return
     partes = []
     for d in dias:
+        todo = [e for e in d.eventos if e.hora == "Todo el día"]
+        puntuales = [e for e in d.eventos if e.hora != "Todo el día"]
         etiqueta = f' <span class="cs-hoy">· {d.etiqueta}</span>' if d.etiqueta else ""
-        partes.append(f'<div class="cs-dia">{html.escape(d.titulo)}{etiqueta}</div>')
-        for ev in d.eventos:
+        chips = ""
+        for ev in todo:
+            texto = html.escape(ev.titulo)
+            if ev.hasta:
+                texto += f" · hasta {ev.hasta:%d/%m}"
+            if ev.ubicacion:
+                texto += f" · {html.escape(ev.ubicacion)}"
+            chips += f'<span class="cs-chip">{texto}</span>'
+        partes.append(f'<div class="cs-dia">{html.escape(d.titulo)}{etiqueta}{chips}</div>')
+        for ev in puntuales:
             extra = []
             if ev.hasta:
                 extra.append(f"hasta {ev.hasta:%d/%m}")
@@ -169,8 +185,13 @@ def _render_tareas(tareas: list[sm.Tarea], cliente: ClienteAgenda) -> None:
         return
     with st.container(key="inicio_tareas"):
         for t in tareas:
-            if t.vencida:
-                detalle = f"  :orange[⚠ {t.detalle}]"
+            # Urgencia: icono + texto (el color nunca va solo).
+            if t.urgencia == "vencida":
+                detalle = f"  :red[🔴 {t.detalle}]"
+            elif t.urgencia == "hoy":
+                detalle = f"  :orange[🟠 {t.detalle}]"
+            elif t.urgencia == "pronto":
+                detalle = f"  :orange[🟡 {t.detalle}]"
             elif t.detalle:
                 detalle = f"  :gray[{t.detalle}]"
             else:
@@ -186,7 +207,16 @@ def _render_agenda(hoy) -> Optional[bool]:
     cliente = ClienteAgenda.desde_entorno()
     col_semana, col_tareas = st.columns([3, 2], gap="large")
     with col_semana:
-        st.subheader("Esta semana")
+        # El botón va en el encabezado: debajo de la lista se montaba sobre el
+        # último evento de la semana.
+        c_tit, c_act = st.columns([3, 2], vertical_alignment="center")
+        c_tit.subheader("Esta semana")
+        if cliente is not None and c_act.button(
+                "Actualizar", key="inicio_actualizar_agenda", icon=":material/refresh:",
+                width="stretch",
+                help=f"La agenda se guarda {TTL_AGENDA // 60} minutos; esto la vuelve a pedir ya."):
+            _semana.clear()
+            st.rerun()
     with col_tareas:
         st.subheader("Tareas pendientes")
 
@@ -213,11 +243,41 @@ def _render_agenda(hoy) -> Optional[bool]:
             _render_semana(sm.dias_de_la_semana(datos.get("eventos") or [], hoy))
     with col_tareas:
         _render_tareas(sm.tareas_ordenadas(datos.get("tareas") or [], hoy), cliente)
-    if st.button("Actualizar agenda", key="inicio_actualizar_agenda", icon=":material/refresh:",
-                 help=f"La agenda se guarda {TTL_AGENDA // 60} minutos; esto la vuelve a pedir ya."):
-        _semana.clear()
-        st.rerun()
     return True
+
+
+def _render_accesos(duenio: bool) -> None:
+    """Accesos rápidos: cargar un movimiento y (si hay agenda) crear una tarea."""
+    c1, c2, _ = st.columns([1, 1, 2])
+    if c1.button("Cargar movimiento", icon=":material/add:", key="inicio_cargar_mov",
+                 width="stretch"):
+        ir_a("finanzas", pestana=":material/add_circle: Transacciones")
+    if duenio and ClienteAgenda.desde_entorno() is not None:
+        with c2.popover("Nueva tarea", icon=":material/add_task:", width="stretch"):
+            with st.form("inicio_nueva_tarea", clear_on_submit=True, border=False):
+                titulo = st.text_input("Tarea", placeholder="Ej: llamar al contador")
+                con_fecha = st.toggle("Con fecha de vencimiento", key="inicio_tarea_con_fecha")
+                vence = st.date_input("Vence", value=date.today(), format="DD/MM/YYYY",
+                                      key="inicio_tarea_vence")
+                crear = st.form_submit_button("Crear tarea", type="primary", width="stretch")
+            if crear:
+                _crear_tarea(titulo, vence if con_fecha else None)
+
+
+def _crear_tarea(titulo: str, vence: Optional[date]) -> None:
+    titulo = (titulo or "").strip()
+    if not titulo:
+        st.error("Escribí qué hay que hacer.")
+        return
+    cliente = ClienteAgenda.desde_entorno()
+    try:
+        cliente.crear_tarea(titulo=titulo, fecha=vence.isoformat() if vence else None)
+    except (AgendaRechazo, AgendaNoDisponible) as e:
+        st.error(f"No pude crear la tarea: {e}")
+        return
+    _semana.clear()
+    st.toast(f"Tarea creada: {titulo}", icon="✅")
+    st.rerun()
 
 
 def _render_estado(conn_ok_agenda: Optional[bool]) -> None:
@@ -251,6 +311,9 @@ def render() -> None:
     st.title(f"{rs.saludo(ahora.hour)}, {nombre}" if nombre else rs.saludo(ahora.hour))
     st.caption(rs.fecha_larga(hoy).capitalize())
 
+    duenio = es_duenio(st.session_state.get("current_username"))
+    _render_accesos(duenio)
+
     saldo, r, filas = _numeros_del_inicio(str(get_db_path()), user_id, get_current_workspace_id(),
                                           version_datos(), hoy)
 
@@ -263,7 +326,6 @@ def render() -> None:
 
     # La agenda y la cola del Secretario son de Franco (su Google, sus briefings):
     # a otra persona de la app no se le muestran (ADR-0013).
-    duenio = es_duenio(st.session_state.get("current_username"))
     agenda_ok = _render_agenda(hoy) if duenio else None
     _render_movimientos(filas)
     if duenio:

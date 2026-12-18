@@ -34,6 +34,14 @@ COLOR_POR_GRUPO = {
     "Sin categorizar": COLOR_NEUTRO,
 }
 
+# Paleta categórica para "una barra por categoría": 12 tonos bien distinguibles
+# sobre fondo oscuro (el gráfico de gasto por categoría ya no pinta por grupo,
+# donde todas las variables salían del mismo rosa).
+PALETA_CATEGORIAS = [
+    "#8b5cf6", "#60a5fa", "#fb923c", "#f43f5e", "#10b981", "#fbbf24",
+    "#22d3ee", "#e879f9", "#a3e635", "#f472b6", "#94a3b8", "#2dd4bf",
+]
+
 # Paleta cíclica para series múltiples (ej. medias móviles). Tonos Cosmic Slate.
 COLORES_MA = [
     "#fbbf24",  # ámbar

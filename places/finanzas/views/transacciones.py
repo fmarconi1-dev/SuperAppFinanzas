@@ -25,10 +25,10 @@ from places.finanzas.core.metrics import load_categorias_full
 from places.finanzas.core.parsers import parse_expression
 from places.finanzas.core.transactions import (
     all_motivos,
+    buscar_movimientos,
     delete_transaction,
     get_transaction,
     insert_transaction,
-    list_recent,
     montos_frecuentes_por_motivo,
     motivos_recientes,
     update_transaction,
@@ -38,6 +38,9 @@ from places.finanzas.helpers._tour import render_tour_panel
 
 
 _NUEVA_CAT = "➕ Nueva categoría..."
+
+#: Motivos técnicos que no deben ser el default de una carga a mano.
+_MOTIVOS_NO_DEFAULT = ("Ajuste Reconciliación",)
 
 
 def _fmt_importe_for_input(value: float) -> str:
@@ -49,13 +52,15 @@ def _fmt_importe_for_input(value: float) -> str:
     return f"{value:.2f}".replace(".", ",")
 
 
-def _clear_form_state() -> None:
+def _clear_form_state(conservar_motivo: bool = False) -> None:
     """Limpia el estado del form para volver al estado inicial."""
     for k in (
         "form_motivo", "form_importe_text", "form_motivo_nuevo",
         "form_comentario", "form_fecha", "form_tipo",
         "editing_loaded_for",
     ):
+        if conservar_motivo and k == "form_motivo":
+            continue
         st.session_state.pop(k, None)
 
 
@@ -77,18 +82,34 @@ def _load_editing_txn() -> dict | None:
         return get_transaction(conn, int(txn_id))
 
 
+def _elegir_motivo_pill() -> None:
+    """Callback de la píldora de motivo: precarga el motivo y suelta la píldora."""
+    motivo = st.session_state.get("pill_motivo")
+    if motivo:
+        st.session_state["form_motivo"] = motivo
+    st.session_state["pill_motivo"] = None
+
+
+def _elegir_monto_pill(montos: dict[str, float]) -> None:
+    """Callback de la píldora de monto: precarga el importe y suelta la píldora."""
+    etiqueta = st.session_state.get("pill_monto")
+    if etiqueta in montos:
+        st.session_state["form_importe_text"] = _fmt_importe_for_input(montos[etiqueta])
+    st.session_state["pill_monto"] = None
+
+
 def _render_chips_rapidos(motivos: list[str]) -> None:
-    """Chips de motivos frecuentes + montos recurrentes para precargar el form."""
+    """Píldoras compactas de motivos frecuentes y montos recurrentes: una sola
+    fila cada una, para que el formulario quede arriba sin hacer scroll."""
     with connect() as conn:
         recientes = motivos_recientes(conn, n=6, dias=60)
 
     if recientes:
-        st.caption("**Motivos frecuentes** — tocá uno para precargarlo:")
-        cols = st.columns(len(recientes))
-        for i, mot in enumerate(recientes):
-            if cols[i].button(mot, key=f"chip_mot_{i}", width="stretch"):
-                st.session_state["form_motivo"] = mot
-                st.rerun()
+        st.pills(
+            "Motivos frecuentes", recientes, key="pill_motivo",
+            on_change=_elegir_motivo_pill,
+            help="Tocá uno para precargarlo en el formulario.",
+        )
 
     # Montos: si ya hay motivo elegido, filtra por él; sino, global.
     motivo_actual = st.session_state.get("form_motivo")
@@ -100,18 +121,19 @@ def _render_chips_rapidos(motivos: list[str]) -> None:
         )
 
     if montos:
-        if motivo_actual:
-            st.caption(
-                f"**Montos frecuentes en «{motivo_actual}»** — tocá uno para precargar:"
-            )
-        else:
-            st.caption("**Montos frecuentes** (global) — tocá uno para precargar:")
-        cols = st.columns(len(montos))
-        for i, m in enumerate(montos):
-            if cols[i].button(fmt_ars(m), key=f"chip_mnt_{i}",
-                              width="stretch"):
-                st.session_state["form_importe_text"] = _fmt_importe_for_input(m)
-                st.rerun()
+        por_etiqueta = {fmt_ars(m).replace(",00", ""): m for m in montos}
+        st.pills(
+            f"Montos frecuentes en «{motivo_actual}»" if motivo_actual
+            else "Montos frecuentes",
+            list(por_etiqueta), key="pill_monto",
+            on_change=_elegir_monto_pill, args=(por_etiqueta,),
+            help="Tocá uno para precargar el importe.",
+        )
+
+
+def _es_ingreso(motivo: str, cats_full: dict) -> bool:
+    """¿Cargar este motivo es un ingreso? Lo dice su grupo en Categorías."""
+    return cats_full.get(motivo, ("", None))[0] == "Ingreso"
 
 
 def _form_alta_edicion(motivos: list[str]) -> None:
@@ -159,6 +181,15 @@ def _form_alta_edicion(motivos: list[str]) -> None:
         )
         comentario_default = ""
 
+    # El motivo "default" ya no es el primero alfabético (arrancaba en «Ajuste
+    # Reconciliación»): es el más usado en los últimos 60 días.
+    if not editing and not st.session_state.get("form_motivo"):
+        with connect() as conn:
+            habituales = [m for m in motivos_recientes(conn, n=3, dias=60)
+                          if m in motivos and m not in _MOTIVOS_NO_DEFAULT]
+        if habituales:
+            motivo_default = habituales[0]
+
     opciones_motivo = motivos + [_NUEVA_CAT]
     try:
         motivo_idx = opciones_motivo.index(motivo_default)
@@ -177,32 +208,41 @@ def _form_alta_edicion(motivos: list[str]) -> None:
         else None
     )
 
+    # En modo rápido el Motivo va FUERA del formulario: un formulario no se
+    # redibuja al elegir, y así el botón puede decir «Agregar gasto» o «Agregar
+    # ingreso» según el grupo del motivo, y los montos frecuentes seguirlo.
+    tipo_rapido = "Gasto"
+    if modo_rapido:
+        motivo_sel = st.selectbox(
+            "Motivo", opciones_motivo, index=motivo_idx, key="form_motivo",
+        )
+        motivo_nuevo = ""
+        if motivo_sel == _NUEVA_CAT:
+            motivo_nuevo = st.text_input(
+                "Nombre de la nueva categoría",
+                value="", key="form_motivo_nuevo",
+                placeholder="Ej: Suscripciones, Regalos…",
+            )
+        with connect() as conn:
+            if _es_ingreso(motivo_sel, load_categorias_full(conn)):
+                tipo_rapido = "Ingreso"
+
     with st.form("txn_form", clear_on_submit=not editing):
         if modo_rapido:
-            # ----- MODO RÁPIDO: sólo Importe + Motivo -----
-            c1, c2 = st.columns([1, 1])
-            importe_str = c1.text_input(
+            # ----- MODO RÁPIDO: sólo el Importe (el Motivo está arriba) -----
+            importe_str = st.text_input(
                 "Importe (ARS)",
                 key="form_importe_text",
                 placeholder="Ej: 5000  o  10000 + 5000 - 200",
                 help="Aceptamos expresiones: + − × ÷ ( ). "
                      "Formato argentino: '.' miles, ',' decimales.",
             )
-            motivo_sel = c2.selectbox(
-                "Motivo", opciones_motivo, index=motivo_idx, key="form_motivo",
-            )
-            motivo_nuevo = ""
-            if motivo_sel == _NUEVA_CAT:
-                motivo_nuevo = st.text_input(
-                    "Nombre de la nueva categoría",
-                    value="", key="form_motivo_nuevo",
-                    placeholder="Ej: Suscripciones, Regalos…",
-                )
             # Valores fijos del modo rápido.
             fecha_val = date.today()
-            tipo_val = "Gasto"
+            tipo_val = tipo_rapido
             comentario_val = ""
-            btn_label = "💸 Agregar gasto"
+            btn_label = ("💰 Agregar ingreso" if tipo_rapido == "Ingreso"
+                         else "💸 Agregar gasto")
         else:
             # ----- MODO DETALLADO: form completo -----
             c1, c2 = st.columns(2)
@@ -305,20 +345,59 @@ def _form_alta_edicion(motivos: list[str]) -> None:
             if motivo_sel == _NUEVA_CAT:
                 msg += " · categoría nueva (asignale grupo en Configuración)"
 
-    _clear_form_state()
+    # Cargar varios gastos seguidos del mismo motivo: el motivo sigue elegido
+    # (no se puede reasignar un widget ya dibujado en esta corrida: se conserva).
+    _clear_form_state(conservar_motivo=not editing and motivo_sel != _NUEVA_CAT)
     st.session_state.editing_id = None
     st.toast(msg, icon="💸")
     st.rerun()
 
 
+def _color_importe(valor: str) -> str:
+    """Verde para ingresos (con +), rojo para egresos (con −): igual que en Inicio."""
+    if valor.startswith("+"):
+        return "color: #10B981; font-weight: 600"
+    if valor.startswith("-"):
+        return "color: #F43F5E; font-weight: 600"
+    return ""
+
+
 def _tabla_recientes() -> None:
     with connect() as conn:
-        recent = list_recent(conn, n=20)
+        motivos_todos = all_motivos(conn)
         cats_full = load_categorias_full(conn)
 
+    # Buscador y filtros (categoría, fechas, comentario).
+    with st.expander("🔎 Buscar y filtrar", expanded=False):
+        f1, f2 = st.columns([2, 2])
+        texto = f1.text_input("Buscar en el comentario o el motivo", key="rec_texto",
+                              placeholder="Ej: super, alquiler…")
+        motivos_sel = f2.multiselect("Categoría", motivos_todos, key="rec_motivos",
+                                     placeholder="Todas")
+        usar_fechas = st.checkbox("Filtrar por fechas", key="rec_usar_fechas")
+        desde = hasta = None
+        if usar_fechas:
+            hoy = date.today()
+            rango = st.date_input("Entre", value=(hoy.replace(day=1), hoy),
+                                  format="DD/MM/YYYY", key="rec_rango")
+            if isinstance(rango, (tuple, list)) and len(rango) == 2:
+                desde, hasta = rango
+    filtrando = bool(texto.strip() or motivos_sel or (desde and hasta))
+
+    with connect() as conn:
+        recent = buscar_movimientos(
+            conn, texto=texto, motivos=motivos_sel, desde=desde, hasta=hasta,
+            limit=100 if filtrando else 20,
+        )
+
     if not recent:
-        st.info("No hay transacciones todavía. Agregá la primera arriba ↑")
+        if filtrando:
+            st.info("Ningún movimiento coincide con esos filtros.")
+        else:
+            st.info("No hay transacciones todavía. Agregá la primera arriba ↑")
         return
+    if filtrando:
+        st.caption(f"{len(recent)} movimiento(s) que coinciden (máx. 100).")
 
     df = pd.DataFrame(recent)
 
@@ -334,20 +413,27 @@ def _tabla_recientes() -> None:
     df["grupo"] = grupos
     df["subcategoria"] = subs
 
+    def _importe(r) -> str:
+        monto = r["ingresos"] if r["ingresos"] != 0 else -r["pasivos"]
+        return ("+" if monto > 0 else "") + fmt_ars(monto)
+
     df_disp = pd.DataFrame({
         "Fecha": pd.to_datetime(df["fecha"]).dt.strftime("%d/%m/%Y"),
         "Motivo": df["motivo"],
         "Subcategoría": df["subcategoria"],
-        "Importe": [
-            fmt_ars(r["ingresos"] if r["ingresos"] != 0 else -r["pasivos"])
-            for _, r in df.iterrows()
-        ],
+        "Importe": [_importe(r) for _, r in df.iterrows()],
         "Comentario": df["comentario"].fillna(""),
     })
 
     event = st.dataframe(
-        df_disp, width="stretch", hide_index=True,
+        df_disp.style.map(_color_importe, subset=["Importe"]),
+        width="stretch", hide_index=True,
         on_select="rerun", selection_mode="single-row", key="recent_table",
+        column_config={
+            "Fecha": st.column_config.TextColumn("Fecha", width="small"),
+            "Importe": st.column_config.TextColumn("Importe", width=130),
+            "Comentario": st.column_config.TextColumn("Comentario", width="large"),
+        },
     )
 
     selected = event.selection.rows if hasattr(event, "selection") else []
@@ -360,7 +446,7 @@ def _tabla_recientes() -> None:
     sel_label = f"#{sel_id} · {df_disp.iloc[sel_idx]['Fecha']} · {df_disp.iloc[sel_idx]['Motivo']}"
 
     c1, c2 = st.columns(2)
-    if c1.button(f"✏️ Editar {sel_label}", type="primary",
+    if c1.button(f"✏️ Editar {sel_label}", type="secondary",
                  width="stretch", key="btn_edit"):
         _start_editing(sel_id)
         st.rerun()

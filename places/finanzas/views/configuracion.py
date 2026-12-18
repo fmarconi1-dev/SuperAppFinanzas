@@ -120,27 +120,32 @@ def _editor_categorias(db_path) -> None:
         if o["Grupo"] != e["Grupo"] or (o["Subcategoría"] or "") != (e["Subcategoría"] or ""):
             cambios.append((e["Motivo"], e["Grupo"], e["Subcategoría"] or ""))
 
+    # «Guardar» siempre visible debajo del editor; deshabilitado sin cambios.
+    c1, c2 = st.columns([1, 4], vertical_alignment="center")
+    etiqueta = f"💾 Guardar {len(cambios)} cambio(s)" if cambios else "💾 Guardar"
+    if c1.button(etiqueta, type="primary", key="guardar_categorias",
+                 disabled=not cambios, width="stretch"):
+        with connect(db_path) as conn:
+            aplicados = []
+            fallidos = []
+            for motivo, grupo, subcat in cambios:
+                try:
+                    update_categoria(conn, motivo, grupo, subcat or None)
+                    aplicados.append(motivo)
+                except (LookupError, ValueError) as e:
+                    fallidos.append((motivo, str(e)))
+        if aplicados:
+            st.toast(f"✅ Guardados: {', '.join(aplicados)}", icon="💾")
+        for motivo, err in fallidos:
+            st.error(f"{motivo}: {err}")
+        st.rerun()
     if cambios:
-        c1, c2 = st.columns([1, 4])
-        if c1.button(f"💾 Guardar {len(cambios)} cambio(s)", type="primary"):
-            with connect(db_path) as conn:
-                aplicados = []
-                fallidos = []
-                for motivo, grupo, subcat in cambios:
-                    try:
-                        update_categoria(conn, motivo, grupo, subcat or None)
-                        aplicados.append(motivo)
-                    except (LookupError, ValueError) as e:
-                        fallidos.append((motivo, str(e)))
-            if aplicados:
-                st.toast(f"✅ Guardados: {', '.join(aplicados)}", icon="💾")
-            for motivo, err in fallidos:
-                st.error(f"{motivo}: {err}")
-            st.rerun()
         c2.info(
             f"Tenés {len(cambios)} cambio(s) pendiente(s). "
             "Hacé clic en Guardar para persistir."
         )
+    else:
+        c2.caption("Sin cambios pendientes.")
 
 
 def _alta_categoria(db_path) -> None:
@@ -378,7 +383,21 @@ def render() -> None:
 
     with c2:
         st.metric("Fondo de emergencia (USD)", fmt_usd(float(fondo_usd_raw)))
-        st.caption("Editable desde el Dashboard.")
+        with st.expander("Editar fondo de emergencia"):
+            nuevo_fondo = st.number_input(
+                "Nuevo monto (USD)",
+                min_value=0.0, value=float(fondo_usd_raw), step=100.0, format="%.2f",
+                key="cfg_fondo_usd",
+                help="Solo informativo: no se convierte a ARS.",
+            )
+            hay_cambio = abs(nuevo_fondo - float(fondo_usd_raw)) > 0.004
+            if st.button("Guardar", type="primary", key="guardar_fondo_usd",
+                         disabled=not hay_cambio):
+                with connect(db_path) as conn:
+                    set_config(conn, "fondo_emergencia_usd", f"{nuevo_fondo:.2f}")
+                backup_db()
+                st.toast("💵 Fondo de emergencia actualizado.", icon="💵")
+                st.rerun()
 
     st.divider()
 
@@ -394,6 +413,7 @@ def render() -> None:
         label="📥 Descargar snapshot Excel",
         data=_generador_excel(db_path, st.session_state["current_user_id"],
                               get_current_workspace_id()),
+        type="primary",
         file_name=f"mis-finanzas-{datetime.now():%Y%m%d-%H%M}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )

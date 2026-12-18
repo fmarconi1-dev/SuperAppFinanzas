@@ -216,6 +216,7 @@ def compute_kpis(
             "variable_anual": 0.0, "variable_mes": 0.0,
             "inversion_anual": 0.0, "inversion_mes": 0.0,
             "desahorro_anual": 0.0, "desahorro_mes": 0.0,
+            "ingreso_genuino": 0.0,
             "pct_fijo": 0.0, "pct_variable": 0.0,
             "pct_inversion": 0.0, "pct_resto": 0.0,
             "saldo_cc": saldo_cc or 0.0,
@@ -266,6 +267,9 @@ def compute_kpis(
         "inversion_mes": inversion_anual / meses_cubiertos,
         "desahorro_anual": desahorro_anual,
         "desahorro_mes": desahorro_anual / meses_cubiertos,
+        # Ingreso sin el desahorro (venta de divisa, retiro de inversiones):
+        # `ingreso_anual` conserva el criterio de siempre; esto es aditivo.
+        "ingreso_genuino": ingreso_anual - desahorro_anual,
         "pct_fijo": pct_fijo,
         "pct_variable": pct_variable,
         "pct_inversion": pct_inversion,
@@ -291,8 +295,13 @@ def gasto_por_categoria(
     categorias: dict,
     anio: Optional[int] = None,
     mes: Optional[int] = None,
+    incluir_inversion: bool = True,
 ) -> pd.DataFrame:
     """Suma de Pasivos por motivo y grupo, con reglas duales aplicadas.
+
+    Con `incluir_inversion=False` el grupo Inversion queda afuera: es ahorro, no
+    consumo, y mezclado distorsiona los porcentajes del gasto (el Dashboard lo
+    pide así por defecto). El default True conserva el comportamiento histórico.
 
     Devuelve cols: motivo, grupo, gasto.
     """
@@ -310,7 +319,8 @@ def gasto_por_categoria(
     # "Flujo Capital" (la percepción del 30% que se devuelve, Fase D) no es gasto:
     # mueve el saldo pero no va al gráfico de categorías. Al 20/10/2026 producción
     # no tenía filas de ese grupo, así que ningún número histórico cambia.
-    df = df[~df["grupo"].isin(["Ingreso", "Flujo Capital"])]
+    excluir = ["Ingreso", "Flujo Capital"] + ([] if incluir_inversion else ["Inversion"])
+    df = df[~df["grupo"].isin(excluir)]
     if df.empty:
         return pd.DataFrame(columns=["motivo", "grupo", "gasto"])
 
