@@ -1,6 +1,6 @@
 # BITÁCORA — changelog narrativo global
 
-<!-- huella: ee607dfaf05b -->
+<!-- huella: 7560c3f02e73 -->
 
 Resumen: Raíz del monorepo: entry point (`app.py`: login único + navegación entre lugares), deploy (Dockerfile/fly.toml) y toda la gobernanza (ESTADO, ROADMAP, MEJORAS, guías).
 
@@ -18,6 +18,12 @@ Resumen: Raíz del monorepo: entry point (`app.py`: login único + navegación e
 Qué se hizo, cuándo y **por qué**, a nivel proyecto. Una entrada por sesión relevante. Lo fino de cada módulo va en su `bitacora_de_trabajo.md`.
 
 ---
+
+## 2026-12-17 — Arreglos de la revisión, ESTADO limpio y Fase E lista para prender
+
+- Revisión de las 20 mejoras: `fmt_pct` pasó a `core/formato.py`, el buscador escapa `%`/`_` y el semáforo de TOTAL GASTOS tiene su constante (`e4f72f5`).
+- **ESTADO.md limpiado:** una sola versión vigente; handoffs viejos, la tabla de tareas cerradas y los «próximos pasos» -7 a 4 se mudaron a `docs/archivo/ESTADO-historial.md`.
+- **Fase E:** pasos 1 a 3 en producción y probados, la función sigue apagada. `api._estado_lenguaje()` deja en `fly logs` una línea («Lenguaje natural: ENCENDIDO/APAGADO») para confirmar el secret. Lo de Franco: re-correr `probar_lenguaje.py` en Fly, `fly secrets set LENGUAJE_NATURAL=1` y probar desde el celular (pasos en ESTADO).
 
 ## 2026-12-15 — Veinte mejoras de bugs, lógica, visualización y usabilidad (Claude, Sonnet 5.5)
 
