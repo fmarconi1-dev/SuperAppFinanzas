@@ -44,6 +44,21 @@ def _traductor() -> Optional[ClienteGemini]:
     return ClienteGemini.desde_entorno()
 
 
+def _estado_lenguaje() -> str:
+    """Una línea para `fly logs` que dice si el lenguaje natural quedó prendido.
+
+    Sirve para confirmar `fly secrets set LENGUAJE_NATURAL=1` sin mandar un
+    WhatsApp: el reinicio que provoca el secret la deja escrita al arrancar.
+    Nunca nombra la clave.
+    """
+    if os.environ.get("LENGUAJE_NATURAL", "").strip() != "1":
+        return "Lenguaje natural: APAGADO (falta LENGUAJE_NATURAL=1)"
+    cliente = ClienteGemini.desde_entorno()
+    if cliente is None:
+        return "Lenguaje natural: APAGADO (LENGUAJE_NATURAL=1 pero falta GEMINI_API_KEY)"
+    return f"Lenguaje natural: ENCENDIDO (modelo {cliente.modelo})"
+
+
 def _procesar_archivo(conn, archivo, user_id: int, id_mensaje: Optional[str] = None):
     # El dólar de los consumos en USD de las tarjetas (ArgentinaDatos, gratis) y,
     # para las fotos, Gemini en el plan gratuito (sin GEMINI_API_KEY no se leen).
@@ -89,6 +104,7 @@ def main() -> None:
                               procesar_archivo=_procesar_archivo, balances=_balances,
                               procesar_basico=_procesar_basico)
     logging.getLogger("superapp.api").info("Escuchando en %s:%s", host, puerto)
+    logging.getLogger("superapp.api").info(_estado_lenguaje())
     servidor.serve_forever()
 
 

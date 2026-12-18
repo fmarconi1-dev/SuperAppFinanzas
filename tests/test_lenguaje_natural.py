@@ -313,6 +313,20 @@ def test_el_lenguaje_natural_viene_apagado(monkeypatch):
     assert api._traductor() == ClienteGemini("k")
 
 
+def test_el_arranque_dice_si_el_lenguaje_natural_esta_prendido(monkeypatch):
+    """`fly logs` muestra el estado tras `fly secrets set`; sin filtrar la clave."""
+    import api
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("LENGUAJE_NATURAL", raising=False)
+    assert "APAGADO (falta LENGUAJE_NATURAL=1)" in api._estado_lenguaje()
+    monkeypatch.setenv("LENGUAJE_NATURAL", "1")
+    assert "falta GEMINI_API_KEY" in api._estado_lenguaje()
+    monkeypatch.setenv("GEMINI_API_KEY", "clave-secreta")
+    estado = api._estado_lenguaje()
+    assert "ENCENDIDO" in estado and "gemini" in estado and "clave-secreta" not in estado
+
+
 def test_un_renglon_que_no_existe_no_es_una_orden(db):
     _con_extracto(db)
     r = _p(db, "el 9 es salidas", _orden("9 salidas"))

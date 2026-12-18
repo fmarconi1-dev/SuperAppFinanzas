@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-18 00:56 UTC · 144 archivos · 32,031 LOC -->
+<!-- 2026-12-18 01:08 UTC · 144 archivos · 32,061 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-17 e4f72f5 refactor: fmt_pct a core/formato, LIKE escapado en el buscador y constante del semÃ¡foro de TOTAL GASTOS · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-17 8895d32 docs: bitÃ¡coras de carpeta al dÃ­a y selladas (fmt_pct en core, LIKE escapado) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -153,7 +153,7 @@ Rama `main` — ultimo commit: 2026-12-17 e4f72f5 refactor: fmt_pct a core/forma
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 50 | 11,460 | ok |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 50 | 11,474 | ok |
 | `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,614 | ok |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 2,196 | ok |
 | `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 7 | 2,052 | ok |
@@ -163,7 +163,7 @@ Rama `main` — ultimo commit: 2026-12-17 e4f72f5 refactor: fmt_pct a core/forma
 | `core\theme/` | Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semántica + template Plotly unificado, ajustes responsive y logo. | 5 | 756 | ok |
 | `core\auth/` | Autenticación compartida: usuarios con bcrypt, pantalla de login/signup y tokens de sesión firmados. (Los contextvars de usuario/workspace viven en `core/context.py`.) | 4 | 425 | ok |
 | `places\finanzas\helpers/` | Utilidades de las vistas: formateo es-AR de montos, inyección de HTML y el tour guiado de bienvenida. | 6 | 404 | ok |
-| `./` | Raíz del monorepo: entry point (`app.py`: login único + navegación entre lugares), deploy (Dockerfile/fly.toml) y toda la gobernanza (ESTADO, ROADMAP, MEJORAS, guías). | 5 | 365 | ok |
+| `./` | Raíz del monorepo: entry point (`app.py`: login único + navegación entre lugares), deploy (Dockerfile/fly.toml) y toda la gobernanza (ESTADO, ROADMAP, MEJORAS, guías). | 5 | 381 | ok |
 | `places\inicio/` | Lugar Inicio — la pantalla principal de Secretario (Fase C, ADR-0008): saludo, **saldo de la cuenta** en grande, gastos/ingresos/movimientos del mes contra el mismo período del anterior, la semana y las tareas de Google (con tilde para completarlas), últimos movimientos y estado del Secretario. | 2 | 340 | ok |
 | `places\inicio\core/` | La lógica del Inicio, **pura y sin Streamlit**: los números del mes y el saldo (`resumen.py`) y la semana y las tareas de Google, listas para mostrar (`semana.py`). La pantalla está en `../home.py`. | 3 | 264 | ok |
 | `places\finanzas/` | Lugar A — Finanzas Personales (ex Mis-Finanzas-App / Radar Financiero): home con onboarding y las 5 pestañas. La lógica vive en `core/` local, las pantallas en `views/`. | 2 | 102 | ok |
@@ -222,15 +222,15 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (83 commits)
+- `.mapa/mapa.json` + `MAPA.md` (84 commits)
 - `.mapa/mapa.json` + `ESTADO.md` (53 commits)
 - `ESTADO.md` + `MAPA.md` (53 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)
 - `BITACORA.md` + `ESTADO.md` (32 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
+- `.mapa/mapa.json` + `tests/BITACORA.md` (25 commits)
+- `MAPA.md` + `tests/BITACORA.md` (25 commits)
 - `BITACORA.md` + `EN-HUMANO.md` (25 commits)
-- `.mapa/mapa.json` + `tests/BITACORA.md` (24 commits)
-- `MAPA.md` + `tests/BITACORA.md` (24 commits)
 - `ESTADO.md` + `ROADMAP.md` (24 commits)
 
 ## Fuentes externas
