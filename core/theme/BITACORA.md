@@ -1,6 +1,6 @@
 # core/theme/
 
-<!-- huella: b8c60c3aa3a5 -->
+<!-- huella: b70bc3d53b4f -->
 
 Resumen: Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semántica + template Plotly unificado, ajustes responsive y logo.
 
@@ -24,6 +24,8 @@ Resumen: Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semán
 - El CSS se inyecta **primero** en `app.py`, antes de renderizar nada, para evitar FOUC.
 - `page_icon` de Streamlit: emoji, no SVG (tira TypeError de MIME).
 - Skill `ui-ux-web-moderno` **obligatoria** para tocar esta carpeta (regla de claude.md).
+- **La regla de tablet no debe tocar filas de 2–3 columnas** (rompía el login y los 3 KPIs de Inicio). Y un selector de botón de formulario es `primaryFormSubmit`, no `primary`: usar `[kind^="primary"]`.
+
 
 ## Estado
 
@@ -32,6 +34,8 @@ Resumen: Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semán
 - **17/10/2026 (Fase C):** sección **2c. Inicio** en `_styles.py`: tildes de tareas de 44 px de alto (celular) y clases `.cs-dia` / `.cs-evento` (semana y movimientos del Inicio), todo con tokens `--cs-*`. Logo nuevo de **Secretario** en `assets/logo.svg` (globo de chat con tilde; `_logo.py` no cambió).
 
 - **Funciona:** en producción.
+- **2026-12-15 (Claude, Sonnet 5.5):** CSS: los botones primarios se seleccionan con `button[kind^="primary"]` (los de formulario son `primaryFormSubmit` y quedaban grises) e incluyen `stDownloadButton`; `--cs-text-dim` sube a `#9CA3AF`; chips `.cs-chip` para los eventos de todo el día; `.st-key-login_card`; el hero del Dashboard con tarjetas de igual altura. `_responsive.py`: la regla de tablet (2 por fila) ahora aplica solo a filas de 4 o más columnas. `_theme.py`: `PALETA_CATEGORIAS` (12 tonos) para el gráfico de gasto por categoría.
+
 
 ## Proximo paso
 

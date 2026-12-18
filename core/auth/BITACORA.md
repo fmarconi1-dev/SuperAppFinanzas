@@ -1,6 +1,6 @@
 # core/auth/
 
-<!-- huella: 8342769211eb -->
+<!-- huella: b57674c5b201 -->
 
 Resumen: Autenticación compartida: usuarios con bcrypt, pantalla de login/signup y tokens de sesión firmados. (Los contextvars de usuario/workspace viven en `core/context.py`.)
 
@@ -28,6 +28,8 @@ Resumen: Autenticación compartida: usuarios con bcrypt, pantalla de login/signu
 
 - **Funciona:** en producción desde Fase 1.
 - **17/10/2026 (Fase C, rebranding):** la pantalla de login dice **Secretario** (antes "Radar Financiero") con la bajada "Tus finanzas, tu agenda y tus pendientes, en un solo lugar.", y el color de la bajada sale del token `--cs-text-mid` en vez de un hex fijo. El logo del moño, centrado, lo dibuja `core/theme/_logo.py`. Sin cambios en la autenticación.
+- **2026-12-15 (Claude, Sonnet 5.5):** El login va en `st.container(key="login_card")` (CSS `.st-key-login_card`, 420 px, centrado) en vez de `st.columns([1, 2, 1])`: en 641–1024 px la regla responsive forzaba las columnas al 45 % y el bloque quedaba corrido a la derecha.
+
 
 ## Proximo paso
 

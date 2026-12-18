@@ -1,6 +1,6 @@
 # places/inicio/core/
 
-<!-- huella: a458986a0444 -->
+<!-- huella: 1de71fc45be2 -->
 
 Resumen: La lógica del Inicio, **pura y sin Streamlit**: los números del mes y el saldo (`resumen.py`) y la semana y las tareas de Google, listas para mostrar (`semana.py`). La pantalla está en `../home.py`.
 
@@ -26,6 +26,8 @@ Resumen: La lógica del Inicio, **pura y sin Streamlit**: los números del mes y
 ## Estado
 
 - **17–18/10/2026 (Fase C):** creado con el Inicio. Tests: `tests/test_inicio.py` (lógica, igualdad con `resumen`, saldo igual al del Dashboard) y `tests/test_inicio_agenda.py` (agrupado por día y orden de tareas). Franco lo dio por bueno el 18/10/2026.
+- **2026-12-15 (Claude, Sonnet 5.5):** `semana.py`: `ubicacion_para_mostrar` (no repite el título), `urgencia_de` y `Tarea.urgencia`. `resumen.formatear_variacion` usa `fmt_pct`.
+
 
 ## Proximo paso
 

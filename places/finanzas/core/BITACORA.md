@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: 26d0c851289a -->
+<!-- huella: 0feff039fe5d -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
@@ -79,6 +79,8 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 - `comandos`, `conciliacion` y `tarjetas` se importan entre sí **de forma diferida** (dentro de las funciones): no subir esos imports al principio del archivo.
 - `comandos.py` corre en un hilo del servidor HTTP: **`user_id` explícito en toda llamada** (los contextvars arrancan vacíos en cada hilo) y "hoy" en Buenos Aires, nunca en la zona del servidor.
 - **El CLI de `ingest.py` se corre solo como `python -m places.finanzas.core.ingest` desde la raíz.** Hasta el 22/9 tenía un `sys.path.insert` heredado de Mis-Finanzas-App que hacía resolver `core` a `places/finanzas/core`: el CLI moría y la suite no lo veía porque importa el `core` bueno antes. `tests/test_importes_ilegibles.py` lo corre como subproceso.
+- **Una devolución es `pasivos` negativo** (convención de la Fase D): cualquier vista que haga `if pasivos > 0` la deja en blanco. Mostrar con `!= 0`.
+
 
 ## Estado
 
@@ -109,6 +111,8 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 - **16/10/2026:** **cuentas en el monto** (`100-50`, `3x2.500`, `12.000/3`, con + − × ÷ y la precedencia de siempre). Solo números y signos, nada de texto libre; cada número sigue las reglas estrictas de `_numero`; resultado ≤ 0 o división por cero se rechazan; la confirmación muestra la cuenta. Arreglado: "100 - 50, compras" tomaba $100 y la categoría "- 50" (ahora una categoría necesita una letra y no puede empezar con un signo). `12/3` al principio es fecha solo si después viene un monto; si no, es 12 ÷ 3.
 - **16/10/2026 (Fase B):** `briefing.py` nuevo, puro: `componer` valida tipo y texto y lo devuelve **tal cual**. Primero le sumaba un bloque de finanzas al de la mañana; Franco lo sacó el mismo día: *"El briefing es una cosa, mis finanzas son otra"*. `comandos.totales_mes` quedó extraído de `resumen_mes` (lo usa `resumen`). La SuperApp **no** genera ni valida datos de mercado: eso es de Gemini.
 - **15/10/2026 (Fase A, sin desplegar):** `comandos.py` nuevo, puro y sin red: carga de gastos/ingresos por WhatsApp, categorías con "¿quisiste decir?" (prefijo único o difflib ≥ 0,75) y confirmación con vencimiento a los 10 min, `resumen` con la fórmula del dashboard (+ renglón "Sin categorizar"), `deshacer` (solo lo de WhatsApp, 24 h) y `ayuda`. Tests: `tests/test_comandos_whatsapp.py`.
+- **2026-12-15 (Claude, Sonnet 5.5):** `diario.libro_diario(desde=, hasta=)`: rango de fechas (el saldo sigue arrastrando toda la historia). `metrics`: `compute_kpis` suma `ingreso_genuino` (= ingreso − desahorro; `ingreso_anual` no cambia) y `gasto_por_categoria(incluir_inversion=)`. `transactions`: `buscar_movimientos(texto, motivos, desde, hasta)` y `montos_frecuentes_por_motivo` descarta montos con centavos.
+
 
 ## Proximo paso
 

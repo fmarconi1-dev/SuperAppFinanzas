@@ -1,6 +1,6 @@
 # places/finanzas/
 
-<!-- huella: a683522f388c -->
+<!-- huella: b52c1b9640d5 -->
 
 Resumen: Lugar A — Finanzas Personales (ex Mis-Finanzas-App / Radar Financiero): home con onboarding y las 5 pestañas. La lógica vive en `core/` local, las pantallas en `views/`.
 
@@ -24,6 +24,8 @@ Resumen: Lugar A — Finanzas Personales (ex Mis-Finanzas-App / Radar Financiero
 
 - **Funciona:** en producción desde Fase 1. La Fase 4 cerró (respaldo + CI); la **Fase 5 (ADR-0006)** reescribe cómo se captura el gasto en este lugar — aprobada, sin arrancar.
 - **Smoke test:** `tests/test_smoke_pantallas.py` abre `home.render()` con datos sintéticos (22/9/2026) y, desde el 21/10/2026, cada pestaña por separado.
+- **2026-12-15 (Claude, Sonnet 5.5):** `home.py`: encabezado con el badge del espacio activo (también el personal) y «Volver a Inicio»; aplica la pestaña pedida por `core.navegacion` (`finanzas_ir_a`) antes de crear las pestañas. `FILTROS_QUE_PERSISTEN` suma `diario_preset`, `diario_rango` y `cat_incluir_inv` (y saca `diario_dias`).
+
 
 ## Proximo paso
 

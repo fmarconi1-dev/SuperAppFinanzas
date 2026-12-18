@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: 7bbc8fa36614 -->
+<!-- huella: eaca79502913 -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 
@@ -70,6 +70,8 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 - **Antes:** 359 passed, 0 skipped en local (14/10/2026, tras retirar Inversiones — se fueron ~550 tests de cartera y market_data); en CI salen skipped los oráculos de los CSV.
 
 - **19/11/2026:** `test_conciliacion.py` suma el mensaje real del 11/11 (tres correcciones y una frase), el `ok` que no aplica con algo sin entender y «1 es salidas»; `test_lenguaje_natural.py`, «1.» / «2)» nombran el renglón; `test_saldos.py`, el «💰 Deberías tener» del `resumen` y que descuenta el pago de tarjeta que espera su resumen. Y un débito con categoría de ingreso que resta de ese ingreso (`montos_para`, totales y `resumen`). 1124 → 1135 en verde.
+- **2026-12-15 (Claude, Sonnet 5.5):** `test_mejoras_diciembre.py` (nuevo, 25 tests): formato argentino, semáforo y «Sin meta», libro diario con devolución y rango, gasto por categoría sin inversiones, buscador, montos redondos, ubicación y urgencia. `test_inicio` ahora espera `page_title="Secretario | Finanzas"`. Suite: 1225 passed.
+
 
 ## Proximo paso
 

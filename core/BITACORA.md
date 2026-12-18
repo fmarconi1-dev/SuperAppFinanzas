@@ -1,6 +1,6 @@
 # core/
 
-<!-- huella: 4230c3b24629 -->
+<!-- huella: 46a21f5b15ad -->
 
 Resumen: Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias.
 
@@ -35,6 +35,8 @@ Resumen: Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparacione
 - M5 tenía el mismo guard incompleto que M4 el 17/7: su rebuild no conoce `workspace_id`. Desde el 22/9 exige además `not _es_post_d2(tabla)`.
 - **`version_datos()` es la clave de las cachés de las pantallas** (21/10/2026, frente 3 de rendimiento): `PRAGMA data_version` sobre una conexión vigía que vive lo que el proceso. Ve los commits de cualquier otra conexión, también del bot (otro proceso). Tres cosas para no romperla: (1) el vigía **nunca escribe** y lee con `fetchall()` (si dejara una lectura abierta frenaría los checkpoints del WAL); (2) **una pantalla no puede escribir en un click sin cambios** (un `set_config` "por las dudas" en cada rerun invalidaría todo, siempre); (3) si alguien **reemplaza el archivo** de la base con la app andando, el vigía sigue mirando el viejo: `restaurar_backup.ps1` reinicia la máquina después del `mv`, y tiene que seguir haciéndolo. Tests: `tests/test_cache_versionada.py`.
 - **`except Exception` está prohibido para "la base no tiene la migración"** (trampa 36): se usa `es_tabla_faltante(exc)` y todo lo demás se relanza. Antes, un error cualquiera sacaba los ajustes de la cartera sin avisar.
+- `st.switch_page` necesita el objeto `st.Page`, no la ruta (las páginas son funciones): por eso `app.py` los guarda en la sesión. Fuera de la app real `ir_a` no hace nada.
+
 
 ## Estado
 
@@ -51,6 +53,8 @@ Resumen: Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparacione
 - **16/10/2026 (Fase B):** **M18**, aditiva: `whatsapp_salientes` (cola de salida: tipo, texto, `id_origen` UNIQUE para el dedupe, `enviado_en`, `error`).
 - **15/10/2026 (Fase A, sin desplegar):** **M17**, aditiva: `whatsapp_mensajes` (dedupe por wamid + rastro para `deshacer`) y `whatsapp_estado` (`ultimo_entrante`, `pendiente`). No toca filas existentes, así que no sube `_NIVEL_REPARACIONES`. La **M16 queda reservada** para las cuentas de la Fase 5 (ADR-0006).
 - **14/10/2026:** `core/market_data/` se retiró junto con Inversiones (ADR-0007); solo lo usaba la cartera. Las tablas `cartera_*` y sus migraciones (M9–M15) **siguen en `db.py` a propósito**: producción tiene los datos. No borrarlas sin el OK de Franco.
+- **2026-12-15 (Claude, Sonnet 5.5):** `navegacion.py` (nuevo): `ir_a("inicio"|"finanzas", pestana=)` navega con botones usando los `st.Page` que `app.py` deja en `session_state["_paginas_nav"]`; la intención de pestaña viaja en `finanzas_ir_a`. El badge de `workspaces_ui` ahora dice «Espacio: Personal» / «Espacio: <nombre>» y se muestra siempre en el encabezado de Finanzas.
+
 
 ## Proximo paso
 

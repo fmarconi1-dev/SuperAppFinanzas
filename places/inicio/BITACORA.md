@@ -1,6 +1,6 @@
 # places/inicio/
 
-<!-- huella: 1373149023ce -->
+<!-- huella: 4ddac17b61ef -->
 
 Resumen: Lugar Inicio — la pantalla principal de Secretario (Fase C, ADR-0008): saludo, **saldo de la cuenta** en grande, gastos/ingresos/movimientos del mes contra el mismo período del anterior, la semana y las tareas de Google (con tilde para completarlas), últimos movimientos y estado del Secretario.
 
@@ -35,6 +35,8 @@ Resumen: Lugar Inicio — la pantalla principal de Secretario (Fase C, ADR-0008)
 - **18/10/2026 (correcciones de Franco tras verlo publicado):** el número grande es el **saldo de la cuenta** (`rs.saldo_cuenta` = `metrics.saldo_cuenta_corriente`, el mismo del Dashboard), solo en su bloque; debajo, gastos, ingresos y movimientos del mes. Se fue "Ingresos − gastos". Sin marco doble (los contenedores no llevan borde; el acento violeta va en la tarjeta del saldo). Mirado en el navegador local (escritorio y 375 px) con una base de prueba.
 - **17/10/2026 (Fase C, pasos 3–5, sin desplegar):** semana y tareas desde `resumen_semana` (caché 5 min, **Actualizar agenda**, estados de carga, vacío, error con **Reintentar** y sin configurar), tilde para completar en Google Tasks, y renglón de estado del Secretario (mensajes en cola + agenda conectada). Tests: `tests/test_inicio_agenda.py`.
 - **17/10/2026 (Fase C, pasos 1–2, sin desplegar):** creado. Inicio es la página default de `app.py`. Tests: `tests/test_inicio.py` (lógica, igualdad con `resumen`, AppTest con y sin movimientos, la app abre en Inicio, marca "Secretario"). **No se miró en un navegador todavía.**
+- **2026-12-15 (Claude, Sonnet 5.5):** `home.py`: accesos rápidos (Cargar movimiento, Nueva tarea con popover), urgencia en las tareas (🔴 vencida · 🟠 hoy · 🟡 ≤3 días), eventos de todo el día como etiquetas junto a la fecha, botón «Actualizar» en el encabezado de la semana (ya no tapa el último evento) y «Ver el detalle completo en Finanzas» como botón.
+
 
 ## Proximo paso
 

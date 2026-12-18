@@ -178,3 +178,9 @@
 - **Qué:** `procesar(basico=True)`: lista de lo permitido (gastos, varios con *ok*, *sí*/*no*, `resumen` sin FIMA, `deshacer`, ayuda propia); lo demás contesta que no está habilitado. Lo nuevo «Sin categorizar» de su espacio pasa a Gasto Variable o Ingreso. Estado del canal por persona y `deshacer` por remitente. El Inicio esconde la agenda de Franco a los demás.
 - **Por qué:** Franco: que una familiar cree su cuenta y cargue sus gastos por WhatsApp, con categorías vacías al arrancar.
 - **Estado:** 🟡 en `main`, sin desplegar. Tests: `tests/test_secretario_basico.py` (33).
+
+## 2026-12-15 · Claude (Sonnet 5.5) · Veinte mejoras de bugs, lógica y usabilidad
+- **Qué:** Libro Diario con devoluciones visibles (`pasivos` negativo) y presets de período; Mensual con «Sin meta», semáforo y gráfico en pestañas; Dashboard con gasto por categoría en barras sin inversiones; formato argentino unificado; Transacciones con píldoras, buscador y botón gasto/ingreso; Configuración con fondo USD editable. Detalle en `/BITACORA.md` (15/12/2026).
+- **Por qué:** pedido de Franco (lista de 20 puntos en cuatro prioridades).
+- **Estado:** en `main`, commit `02265cf`; sin desplegar. Suite 1225 passed.
+

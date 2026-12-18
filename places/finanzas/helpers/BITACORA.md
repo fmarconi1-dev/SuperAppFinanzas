@@ -1,6 +1,6 @@
 # places/finanzas/helpers/
 
-<!-- huella: ec676ab690fb -->
+<!-- huella: 15a8f6e6ed72 -->
 
 Resumen: Utilidades de las vistas: formateo es-AR de montos, inyección de HTML y el tour guiado de bienvenida.
 
@@ -19,6 +19,8 @@ Resumen: Utilidades de las vistas: formateo es-AR de montos, inyección de HTML 
 
 - **Funciona:** en producción.
 - **17/10/2026 (Fase C, rebranding):** los avisos del tour (`_tour.py`) nombran las pestañas sin emojis (**Transacciones**, **Diario**, **Mensual**, **Configuración**), igual que las pestañas, que ahora usan íconos Material. Sin cambios de lógica.
+- **2026-12-15 (Claude, Sonnet 5.5):** `_format`: `fmt_usd` (USD 1.505,40), `fmt_pct` (coma decimal, menos ASCII), `fmt_mes_corto` y `MESES_CORTOS_ES`. `_semaforo.py` (nuevo, puro): criterio verde/ámbar/rojo por grupo y «Sin meta». `_graficos.py` (nuevo): `eje_fechas_en_espanol` para ejes de fecha de Plotly.
+
 
 ## Proximo paso
 
