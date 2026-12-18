@@ -52,10 +52,10 @@ Una fase a la vez: el alcance es "todo", pero sale en pasos, cada uno desplegabl
 
 ## Paso 4 — Agenda, saldos, balances y preguntas libres (dos partes, ADR-0012 ampliación del 17/12/2026)
 
-### Parte 1 — agenda, saldos, balances y `deshacer` 🟡 (17/12/2026: en código y tests, sin probar en Fly)
+### Parte 1 — agenda, saldos, balances y `deshacer` ✅ (18/12/2026: en producción, 0 MAL de 69)
 
 > Casi no pidió código: `clasificar` ya validaba `evento:`, `tarea:`, `balances`, `fima` y `deshacer`, y la gramática que ve Gemini (`ayuda`) ya las describe. Lo hecho: 19 frases nuevas en `scripts/probar_lenguaje.py` (`--paso4` corre solo esas), un comparador de agenda que califica por **cuándo** (día y horas; el título distinto es DUDOSA, el día o la hora equivocados son MAL), tests de `clasificar` para cada forma de esas órdenes, y tests de punta a punta (evento y tarea no llegan a Google hasta el *sí*; `agenda` corre directo).
-> **Corrida en Fly (17/12/2026, `--paso4`):** 12 BIEN · 5 DUDOSA · 2 MAL, y en el set completo 1 MAL más («el lunes» → 12/12, ya arreglado). Arreglado en código (`lenguaje._corregida`: balances, horas inventadas, `fima efectivo`, día de la semana, fecha leída como cuenta, fecha inventada). **Con el código nuevo (montado en `/tmp` sin desplegar): 66 BIEN · 3 DUDOSA · 0 MAL de 69.** Falta desplegarlo.
+> **Corrida en Fly (17/12/2026, `--paso4`):** 12 BIEN · 5 DUDOSA · 2 MAL, y en el set completo 1 MAL más («el lunes» → 12/12, ya arreglado). Arreglado en código (`lenguaje._corregida`: balances, horas inventadas, `fima efectivo`, día de la semana, fecha leída como cuenta, fecha inventada). **Con el código nuevo (montado en `/tmp` sin desplegar): 66 BIEN · 3 DUDOSA · 0 MAL de 69.** **Desplegado (v67, `1f2875e`) y probado contra la imagen de producción el 18/12: 67 BIEN · 2 DUDOSA · 0 MAL de 69. Parte 1 cerrada.**
 
 - `evento:`/`tarea:` en lenguaje natural («agendame dentista el viernes a las 15», «recordame llamar al contador»), `fima … efectivo …`, la lista de balances, `deshacer`.
 

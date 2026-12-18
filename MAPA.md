@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-18 02:27 UTC · 144 archivos · 32,773 LOC -->
+<!-- 2026-12-18 02:38 UTC · 144 archivos · 32,773 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-17 5c0bf3e fix: balances, horas inventadas, fima efectivo, fecha como cuenta y fecha inventada se corrigen en cÃ³digo (Fase E, paso 4) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-17 1f2875e fix: balances, horas inventadas, fima efectivo, fecha como cuenta y fecha inventada se corrigen en cÃ³digo (Fase E, paso 4) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -216,19 +216,19 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `scripts\perf/` → `core/` (8)
 - `./` → `core\api/` (5)
 - `./` → `core/` (5)
-- `scripts/` → `core/` (5)
+- `scripts/` → `places\finanzas\core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (89 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (56 commits)
-- `ESTADO.md` + `MAPA.md` (56 commits)
+- `.mapa/mapa.json` + `MAPA.md` (90 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (57 commits)
+- `ESTADO.md` + `MAPA.md` (57 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)
-- `BITACORA.md` + `ESTADO.md` (35 commits)
-- `.mapa/mapa.json` + `tests/BITACORA.md` (28 commits)
-- `MAPA.md` + `tests/BITACORA.md` (28 commits)
+- `BITACORA.md` + `ESTADO.md` (36 commits)
+- `.mapa/mapa.json` + `tests/BITACORA.md` (29 commits)
+- `MAPA.md` + `tests/BITACORA.md` (29 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
 - `BITACORA.md` + `EN-HUMANO.md` (25 commits)
 - `ESTADO.md` + `ROADMAP.md` (24 commits)
