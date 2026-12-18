@@ -19,6 +19,10 @@ Qué se hizo, cuándo y **por qué**, a nivel proyecto. Una entrada por sesión 
 
 ---
 
+## 2026-12-18 (tarde) — Fase E, paso 4, parte 2: diseño de las preguntas libres
+
+- Escrito en `docs/PLAN-LENGUAJE-NATURAL.md` (solo diseño, sin código): consulta cerrada (medida, agregación, filtro, período simbólico, comparar, desglose), qué valida el código, cómo se calcula (reconciliado con `totales_mes`/Dashboard), respuesta armada por el código, casos borde y 28 frases de prueba con su calificación. Seis decisiones abiertas para Franco.
+
 ## 2026-12-18 — Fase E, paso 4: correcciones en código tras la prueba en Fly (0 MAL de 69)
 
 - **Fly (set completo y `--paso4`, 66 BIEN · 3 DUDOSA · 0 MAL de 69 con el código nuevo):** `balances`, horas inventadas, `fima efectivo`, el sábado con fecha pasada, la fecha leída como cuenta y una fecha («ayer») inventada: todo en `lenguaje._corregida`, con tests.

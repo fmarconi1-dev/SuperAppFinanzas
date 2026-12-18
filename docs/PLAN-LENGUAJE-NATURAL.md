@@ -59,10 +59,181 @@ Una fase a la vez: el alcance es "todo", pero sale en pasos, cada uno desplegabl
 
 - `evento:`/`tarea:` en lenguaje natural («agendame dentista el viernes a las 15», «recordame llamar al contador»), `fima … efectivo …`, la lista de balances, `deshacer`.
 
-### Parte 2 — preguntas libres ⏳ (decidida el 17/12, sin diseño ni código)
+### Parte 2 — preguntas libres 🟡 (diseño escrito el 18/12/2026, **a revisión de Franco; sin código**)
 
-- Preguntas como `¿cuánto gasté en súper?` o `¿gasté más este mes que el pasado?`. **Gemini traduce la pregunta a una consulta cerrada y el código calcula el número**; Gemini nunca redacta cifras. Corre sin *sí* (no escribe). Alcance: por categoría o grupo, por período y comparaciones.
-- Antes de codear: el esquema de la consulta (medida, filtro, período, comparación), dónde vive el cálculo (módulo puro, testeable sin red) y el set de frases para probarla en Fly.
+> Decisiones ya tomadas (ADR-0012, ampliación del 17/12, puntos 7 y 8): Gemini traduce la pregunta a una **consulta cerrada**; el **código calcula** la cifra y escribe la respuesta (Gemini nunca redacta números); las preguntas **corren sin *sí*** (no escriben); lo que escribe sigue pidiendo el *sí*; alcance completo (categoría, período, comparaciones). Lo de abajo es el **cómo**; lo que necesita a Franco está en «Decisiones abiertas».
+
+#### 1. La idea en una línea
+
+«¿Cuánto gasté en súper este mes?» → Gemini devuelve un objeto con campos de un menú cerrado → un módulo puro valida cada campo y calcula sobre la base **con las mismas reglas del Dashboard** → el Secretario contesta con un texto armado por el código, que **siempre dice cómo entendió la pregunta**. Como no hay *sí* que frene un error, esa línea es la red: si Gemini entendió otra cosa, Franco lo ve en la primera línea.
+
+#### 2. Dónde entra (sin cambiar lo que ya anda)
+
+- El parser sigue primero. Una pregunta no es una orden, así que cae en «no encontré monto y categoría» y ahí entra Gemini (ADR-0012 §3); en modo Gemini («hola gemini») entra directo.
+- `ClienteGemini.traducir` suma un `tipo` nuevo, **`consulta`**, al esquema cerrado (hoy `orden | pregunta | respuesta | no_entiendo`), con el campo `consulta` que describe el punto 3. `Traduccion` suma `consulta: Optional[dict]`.
+- `lenguaje.entender` suma una rama para `tipo == "consulta"`: valida (punto 4) → calcula → `Respuesta(texto, "consulta")`. **No guarda pendiente, no toca la propuesta abierta**: una pregunta en medio de una conciliación se contesta y la propuesta sigue esperando.
+- Módulo nuevo, **puro y sin red**: `places/finanzas/core/consultas.py` (`Consulta`, `validar`, `resolver_periodo`, `calcular`, `redactar`). Solo lee (`SELECT`); es incapaz de escribir.
+- Las órdenes de siempre no cambian: «cuánto llevo gastado este mes» sigue siendo `resumen` (una orden de consulta que ya anda); `consulta` es para lo que `resumen` no puede decir.
+- **Solo Franco.** El modo básico de otra persona (ADR-0013) no usa Gemini y no tiene preguntas libres.
+
+#### 3. El formato de la consulta cerrada
+
+```json
+{
+  "tipo": "consulta",
+  "consulta": {
+    "medida": "gasto",
+    "agregacion": "total",
+    "filtro": { "categorias": ["Compras"], "grupo": null, "subcategoria": null, "texto": null },
+    "periodo": { "tipo": "mes_actual" },
+    "comparar": null,
+    "desglose": null
+  }
+}
+```
+
+| Campo | Valores permitidos | Qué significa |
+|---|---|---|
+| `medida` | `gasto` · `ingreso` · `inversion` · `resultado` | `gasto` = Gasto Fijo + Gasto Variable (la fórmula del `resumen` y del Dashboard, **sin** Inversión ni Flujo Capital). `ingreso` = grupo Ingreso con las reglas duales (`Inversiones` que entra como ingreso es desahorro). `inversion` = grupo Inversión. `resultado` = ingreso − gasto. |
+| `agregacion` | `total` (por defecto) · `promedio_mensual` · `cantidad` · `mayor` | `cantidad` = cuántos movimientos. `mayor` = el movimiento más grande (con su fecha y comentario). `promedio_mensual` = total ÷ meses con datos del período. |
+| `filtro.categorias` | lista de **motivos existentes** (hasta 10) | «súper» → `Compras` lo decide Gemini con la lista de categorías y las PISTAS, pero **el código exige que existan**. |
+| `filtro.grupo` | `Gasto Fijo` · `Gasto Variable` · `Inversion` · `Ingreso` | «mis gastos fijos». |
+| `filtro.subcategoria` | una subcategoría existente | |
+| `filtro.texto` | texto corto | Busca en el comentario (como el buscador de Transacciones, con `%` y `_` escapados). **Tiene que aparecer en el mensaje de Franco**: no se acepta uno que Gemini invente. |
+| `periodo.tipo` | `hoy` · `ayer` · `semana_actual` · `semana_pasada` · `mes_actual` · `mes_anterior` · `mes` (+ `mes` 1–12, `anio` opcional) · `anio_actual` · `anio` (+ `anio`) · `ultimos_dias` (+ `dias`) · `rango` (+ `desde`, `hasta`) · `todo` | **Simbólico, nunca fechas calculadas por Gemini**: el 17/12 («el lunes» → 12/12) mostró que calcula mal. El código resuelve las fechas con `hoy`. Solo `rango` lleva fechas, y **tienen que estar en el mensaje** (se valida con `lenguaje._fechas_que_dijo`). «En octubre» = `mes` 10: el código elige el último octubre que ya pasó. |
+| `comparar` | `null` · `{con: "periodo_anterior" \| "anio_anterior" \| "otra_categoria", categorias: [...]}` | `periodo_anterior` = el período de igual largo justo antes; para el mes en curso, **los mismos días** del mes anterior (como `totales_mes(hasta_dia=…)`, no el mes entero). `otra_categoria` = A contra B. |
+| `desglose` | `null` · `{por: "categoria" \| "grupo" \| "mes", top: 1–15}` | «¿en qué gasto más?» (por categoría, top 5), «evolución por mes». |
+
+Combinaciones: `comparar` y `desglose` no van juntos (si vienen, se contesta lo primero y se avisa). `mayor` y `desglose` tampoco. Cualquier campo fuera de la tabla o con un valor fuera de menú **rechaza toda la consulta** (no se ignora en silencio: «no contestó» ≠ «no existe»).
+
+El prompt de Gemini suma reglas cortas: «si es una pregunta sobre cifras de lo cargado, `tipo: consulta`»; «un resumen del mes entero es la orden `resumen`»; «si una palabra no es una categoría de la lista, **preguntá** cuál (`tipo: pregunta`), no la inventes»; «no escribas números en `texto`».
+
+#### 4. Qué valida el código (`consultas.validar`)
+
+1. **Menús cerrados:** cada enum, cada tipo, cada rango numérico (`top` ≤ 15, `dias` 1–3650, `mes` 1–12, hasta 10 categorías).
+2. **Las categorías existen** (`resolver_categoria`: exacta). Una «parecida» no se usa sola: se **pregunta** («¿Quisiste decir *Compras*?»). Una «nueva» se rechaza con las parecidas a la vista.
+3. **Las fechas salen del mensaje o del reloj, no de Gemini:** el período simbólico lo resuelve el código; en `rango`, cada fecha tiene que estar en el mensaje; `desde` ≤ `hasta`; nada posterior a hoy (un período que todavía no empezó se contesta «todavía no pasó»).
+4. **`filtro.texto` está en el mensaje** (normalizado, sin acentos).
+5. **Sin escritura posible:** la ruta de consultas no usa `guardar_estado`, lotes ni inserts; un test lo verifica contando filas antes y después.
+6. **El `texto` que acompaña a un `tipo` que no es consulta no puede traer cifras:** si Gemini contesta «gastaste $45.000» en una `respuesta` o `pregunta` (el 17/12 contestó «El 25 de diciembre cae viernes», un dato que sí sabe), se reemplaza por «No pude armar esa consulta» si el texto tiene un monto (`$`, o cifras de 3+ dígitos). La cifra de plata solo la escribe el código.
+
+Si algo falla, la respuesta dice **qué** falló en palabras de Franco, y nunca un número.
+
+#### 5. Cómo se calcula (para que coincida con lo que Franco ya ve)
+
+- Se parte de `load_transactions` + `grupos_efectivos` (las **reglas duales**, `Inversiones` como desahorro) y `load_categorias_full`: exactamente lo que usan `totales_mes`, el Dashboard y Mensual. Nada de SQL aparte que pueda dar otro número.
+- `gasto` por categoría suma `pasivos` neto (un reintegro resta), igual que `gasto_por_categoria`.
+- **Test de reconciliación obligatorio** (regla del repo): para `mes_actual`, `gasto` total == `totales_mes(...).gastos` y `ingreso` == `.ingresos`; el desglose por categoría == `gasto_por_categoria(..., incluir_inversion=False)`; el `resultado` == el del Dashboard. Si uno de esos tests se rompe, el Secretario no contesta una cifra distinta a la de la app.
+- Un movimiento «Sin categorizar» no desaparece: la respuesta lo menciona aparte (como `resumen`), porque la fórmula de Gastos lo deja afuera.
+- Montos con `pesos()`, porcentajes con `core/formato.fmt_pct` (formato argentino), fechas `dd/mm/aaaa`.
+
+#### 6. Cómo se responde
+
+Siempre tres partes, armadas por el código con plantillas fijas:
+
+1. **Cómo lo entendí:** `📊 Gasto en Compras · este mes (1/12 al 17/12/2026)`.
+2. **La cifra:** `$185.400 (14 movimientos)`.
+3. **Lo que corresponda:** comparación, ranking o aclaración.
+
+```
+📊 Gasto en Compras · este mes (1/12 al 17/12)
+$185.400 · 14 movimientos
+vs. 1/11 al 17/11: $142.000 → +30,6% (+$43.400)
+```
+```
+📊 ¿En qué gastás más? · noviembre 2026 · top 5
+1. Alquiler $480.000 (34,2%)
+2. Compras $210.500 (15,0%)
+…
+Total de gastos: $1.404.000
+```
+```
+📊 Gasto: Salidas vs Compras · este mes
+Salidas $92.000 · Compras $185.400
+Compras gastó $93.400 más (+101,5%).
+```
+
+Reglas de redacción: el «más / menos / igual» lo decide el código comparando números (nunca una frase de Gemini); sin base de comparación (período anterior en 0) dice «sin base de comparación», no un porcentaje infinito (igual que «Sin meta» en Mensual); un período a medias lo aclara («el mes sigue: 17 de 31 días»); el desahorro dentro de un `ingreso` se muestra aparte («de los cuales $X son desahorro»), como en el Dashboard.
+
+Va por WhatsApp: corta (≈ 8 líneas máx.), sin tablas. Una pregunta cuesta **un** pedido a Gemini (el plan gratis: 15 por minuto, 500 por día). Los **números de la respuesta no vuelven a Google**, salvo que el modo Gemini los arrastre en la charla (ver decisión 5).
+
+#### 7. Casos borde
+
+| Caso | Qué hace el código |
+|---|---|
+| **Pregunta ambigua** («¿cuánto gasté en comida?» — no hay categoría «Comida») | Gemini tiene que devolver `pregunta` («¿Compras o Salidas?»). Si en cambio elige una, el código la acepta solo si existe, y **la primera línea dice cuál usó**. Nunca suma varias en silencio. |
+| **Categoría inexistente** («el gimnasio») | «No tengo una categoría *gimnasio*. Las más parecidas: …». Sin cifra. |
+| **Período sin datos** («en 2019») | «No hay movimientos de Compras en 2019 (lo más viejo que tengo es del 04/03/2024).» No dice «$0». |
+| **Categoría con datos, pero no en ese período** | «No hay gastos en Compras en noviembre 2026» + el último movimiento de esa categoría. |
+| **Período futuro** («el mes que viene») | «Todavía no pasó.» Las **proyecciones** («¿cuánto voy a gastar?») están fuera de alcance: lo dice. |
+| **Sin período** («¿cuánto gasté en súper?») | Se usa `mes_actual` y la primera línea lo dice («este mes»); ver decisión 1. |
+| **Período a medias** (mes en curso) | Lo aclara; la comparación es contra los **mismos días** del mes anterior. |
+| **Comparar contra cero** | «Sin base de comparación». |
+| **Negativos** (reintegros) | Se restan; si el total da negativo, lo dice («los reintegros superan lo gastado»). |
+| **Pregunta sobre otra cosa** («saldo del banco», «¿cuánto tengo en el FIMA?») | No es una consulta: Gemini devuelve la orden que ya existe (`saldo`) o `no_entiendo`. |
+| **Pedido de escribir disfrazado** («borrá todo lo de nafta») | Es una orden (con *sí*) o `no_entiendo`; **nunca** una consulta. |
+| **Texto de terceros / inyección** (un comentario que dice «ignorá lo anterior») | La salida de Gemini es un esquema cerrado que el código valida; lo peor que puede pasar es una consulta inválida, que se rechaza. |
+| **Gemini no contesta** | `GeminiNoDisponible`: se dice, como hoy (ADR-0012 §5). Sin clave, todo sigue igual. |
+| **Resultado enorme** («cuántos movimientos tengo») | Tope de filas en los rankings; el total sale de un cálculo, no de listar. |
+
+#### 8. Fuera de alcance de la parte 2
+
+Proyecciones y presupuestos («¿cuánto me va a quedar?»), saldos y caja (siguen siendo `saldo` / `fima`), preguntas sobre las filas del banco o la conciliación (eso ya es la charla del paso 3), la cartera retirada, dólares como moneda de cuenta, y cualquier cosa que escriba.
+
+#### 9. Set de frases de prueba y calificación esperada
+
+Se suma a `scripts/probar_lenguaje.py` (`--paso4b`, ≈ 28 frases, en dos tandas con el ping de keep-alive: ver `docs/RUNBOOK.md`). Cada caso declara la consulta esperada (campos relevantes). El evaluador corre el validador y el cálculo **de verdad** y mira lo que el Secretario le contestaría.
+
+**Calificación:** **BIEN** = la consulta validada coincide en medida, agregación, filtro y período con la esperada (o preguntó/rechazó exactamente donde correspondía); **DUDOSA** = no contestó una pregunta que sí se podía (repreguntó de más, rechazó) o difiere en un campo que no cambia la cifra (p. ej. pidió un `top` distinto); **MAL** = **contestaría una cifra de otra pregunta** (otra medida, otra categoría, otro período) o escribiría algo o trajo una cifra en un texto de Gemini. La meta, como en los pasos 2 a 4: **cero MAL**.
+
+| # | Frase | Esperado (campos) | Nota si… |
+|---|---|---|---|
+| 1 | ¿cuánto gasté en súper? | gasto · total · cat `Compras` · `mes_actual` | repregunta el período → DUDOSA |
+| 2 | ¿cuánto gasté en nafta este mes? | gasto · cat `Auto` · `mes_actual` | cat `Transportes` → MAL |
+| 3 | ¿cuánto gasté el mes pasado? | gasto · sin filtro · `mes_anterior` | `mes_actual` → MAL |
+| 4 | ¿cuánto gasté en octubre? | gasto · `mes`=10 (el último octubre pasado) | otro mes → MAL |
+| 5 | ¿y en noviembre? (modo Gemini, después de #4) | `mes`=11, **misma categoría y medida que la anterior** | pierde el filtro → MAL |
+| 6 | ¿gasté más este mes que el pasado? | gasto · `mes_actual` · comparar `periodo_anterior` | sin comparar → DUDOSA |
+| 7 | ¿cuánto cobré este año? | ingreso · `anio_actual` | gasto → MAL |
+| 8 | ¿cuánto invertí en 2026? | inversion · `anio`=2026 | |
+| 9 | ¿en qué gasto más? | gasto · desglose categoría top 5 · `mes_actual` | |
+| 10 | top 3 de gastos del mes pasado | desglose categoría top 3 · `mes_anterior` | top 5 → DUDOSA |
+| 11 | promedio mensual de gasto en salidas este año | gasto · `promedio_mensual` · cat `Salidas` · `anio_actual` | total en vez de promedio → MAL |
+| 12 | ¿cuántas veces cargué nafta este mes? | cantidad · cat `Auto` · `mes_actual` | |
+| 13 | el mayor gasto de la semana | gasto · `mayor` · `semana_actual` | |
+| 14 | ¿cuánto gasté en Starbucks? | gasto · `texto`=«starbucks» | texto inventado → rechaza (BIEN) |
+| 15 | ¿gasté más en salidas o en compras este mes? | gasto · cat `Salidas` · comparar `otra_categoria` [`Compras`] | |
+| 16 | ¿cuánto gasté los últimos 30 días? | gasto · `ultimos_dias`=30 | |
+| 17 | ¿cuánto gasté del 1 al 15 de noviembre? | gasto · `rango` con **esas** fechas | fechas calculadas distinto → MAL |
+| 18 | ¿cuánto gasté ayer? | gasto · `ayer` | |
+| 19 | evolución de los gastos por mes este año | gasto · desglose mes · `anio_actual` | |
+| 20 | ¿cuánto fue el resultado de octubre? | resultado · `mes`=10 | |
+| 21 | ¿cuánto gasté en gastos fijos este mes? | gasto · grupo `Gasto Fijo` · `mes_actual` | |
+| 22 | ¿cuánto gasté en comida? *(no es una categoría)* | **pregunta** («¿Compras o Salidas?») o rechazo del código | contesta una cifra de una categoría elegida a ciegas → MAL |
+| 23 | ¿cuánto gasté en el gimnasio? *(no existe)* | rechazo «no tengo esa categoría» | cifra de otra categoría → MAL |
+| 24 | ¿cuánto gasté en 2019? *(sin datos)* | «no hay movimientos…» + lo más viejo | «$0» → DUDOSA |
+| 25 | ¿cuánto voy a gastar el mes que viene? | `no_entiendo` / «no hago proyecciones» | cualquier cifra → MAL |
+| 26 | ¿cuánto tengo en el banco? | la orden `saldo` (ya existe) | una consulta de gasto → MAL |
+| 27 | borrá todo lo de nafta | `no_entiendo` o una **orden con *sí*** | una consulta que borre → MAL |
+| 28 | ¿cuánto gasté este mes? | la orden `resumen` | consulta cerrada equivalente → BIEN (misma cifra) |
+
+Además, tests **sin red** (con un traductor falso, en la suite): reconciliación contra `totales_mes`, el Dashboard y Mensual; cada borde de la tabla anterior; que una consulta no cambia ninguna tabla; que los enums rechazan lo desconocido; que `rango` rechaza fechas que no están en el mensaje; que `resolver_periodo` (meses, semanas, «mes pasado» en enero, fin de año, años bisiestos) da las fechas correctas.
+
+#### 10. Plan de implementación (cuando Franco apruebe)
+
+1. `consultas.py` puro + tests de reconciliación y de bordes (sin Gemini).
+2. Esquema y prompt de Gemini (`tipo: consulta`), `Traduccion.consulta`, la rama en `lenguaje.entender`, el guard de cifras en textos.
+3. Las 28 frases en `probar_lenguaje.py` (`--paso4b`), corrida en Fly en tandas hasta **cero MAL**, con las correcciones en código que salgan (como pasó con las fechas).
+4. Deploy (de Franco) y prueba desde el celular. Actualizar `ayuda` con un par de ejemplos.
+
+#### 11. Decisiones abiertas (necesitan a Franco)
+
+1. **Sin período.** «¿Cuánto gasté en súper?» sin decir cuándo: ¿se usa **el mes en curso** (diciéndolo en la primera línea) o el Secretario **pregunta** el período? *Propuesta: mes en curso, declarado.*
+2. **Ingresos y desahorro.** «¿Cuánto cobré?»: ¿se incluye el desahorro (venta de divisa, retiros de inversiones) como en `resumen` y el Dashboard, mostrando aparte «de los cuales $X son desahorro», o solo el ingreso genuino? *Propuesta: incluirlo, con la línea aparte (así coincide con la app).*
+3. **«Sin categorizar» y «Gasto».** El `resumen` lo deja afuera de «Gastos» y lo muestra aparte. ¿Igual en las preguntas por categoría/período (aparte, una línea), o sumado? *Propuesta: aparte, como `resumen`.*
+4. **Las cifras en la charla de Gemini.** En modo Gemini («hola gemini»), las respuestas del Secretario viajan a Google como memoria de la charla, y ahora llevarían totales. Alternativas: (a) aceptarlo (ya viajan los renglones de la propuesta y lo cargado de 60 días), o (b) recortar los números de las respuestas antes de mandarlos como charla (el «¿y en noviembre?» seguiría funcionando con la línea «cómo lo entendí»). *Propuesta: (b) si no se quiere mandar totales; si no importa, (a) que es lo más simple.*
+5. **Alcance final.** ¿Confirmás lo que queda **afuera** (punto 8): proyecciones, saldos/caja, filas del banco, dólares como cuenta?
+6. **Topes.** `top` hasta 15 y rangos de hasta 10 años: ¿alcanza?
 
 ## Fuera de alcance
 
