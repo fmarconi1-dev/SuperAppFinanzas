@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-18 01:08 UTC · 144 archivos · 32,061 LOC -->
+<!-- 2026-12-18 01:35 UTC · 144 archivos · 32,270 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-17 be3dfda feat: el arranque de la API deja en el log si el lenguaje natural estÃ¡ prendido (Fase E) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-17 3637ffe docs: ESTADO limpio (una sola versiÃ³n vigente) y plan para prender la Fase E · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -153,11 +153,11 @@ Rama `main` — ultimo commit: 2026-12-17 be3dfda feat: el arranque de la API de
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 50 | 11,474 | ok |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 50 | 11,619 | ok |
 | `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,614 | ok |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 2,196 | ok |
+| `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,076 | ok |
 | `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 7 | 2,052 | ok |
-| `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,012 | ok |
 | `core\api/` | API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla). | 9 | 1,901 | ok |
 | `scripts\perf/` | Herramientas de la auditoría de rendimiento (21–26/10/2026): base sintética, medición de backend (AppTest), del navegador (Chrome por CDP), del arranque en frío, y pruebas en el runtime real. Corren en la PC de Franco, contra la app local: no tocan producción ni la base real. Resultados en `docs/perf/`. | 9 | 1,056 | ok |
 | `core\theme/` | Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semántica + template Plotly unificado, ajustes responsive y logo. | 5 | 756 | ok |
@@ -205,7 +205,7 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 
 ## Flujo interno
 
-- `tests/` → `places\finanzas\core/` (69)
+- `tests/` → `places\finanzas\core/` (70)
 - `tests/` → `core/` (63)
 - `tests/` → `core\api/` (25)
 - `places\finanzas\core/` → `core/` (22)
@@ -214,19 +214,19 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `places\finanzas\views/` → `core/` (11)
 - `places\finanzas\core/` → `core\api/` (8)
 - `scripts\perf/` → `core/` (8)
-- `./` → `core/` (5)
 - `./` → `core\api/` (5)
-- `scripts/` → `places\finanzas\core/` (5)
+- `./` → `core/` (5)
+- `scripts/` → `core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (85 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (53 commits)
-- `ESTADO.md` + `MAPA.md` (53 commits)
+- `.mapa/mapa.json` + `MAPA.md` (86 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (54 commits)
+- `ESTADO.md` + `MAPA.md` (54 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)
-- `BITACORA.md` + `ESTADO.md` (32 commits)
+- `BITACORA.md` + `ESTADO.md` (33 commits)
 - `.mapa/mapa.json` + `tests/BITACORA.md` (26 commits)
 - `MAPA.md` + `tests/BITACORA.md` (26 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)

@@ -46,6 +46,15 @@ O sea: además de lo que falla, hay frases que **parecen** entendidas y no lo es
 5. **Modo Gemini on/off:** además de entrar solo cuando el parser no entiende, «hola gemini» lo prende para todos los mensajes (con memoria de la charla) hasta «chau gemini» o 30 minutos sin mensajes. Sigue valiendo §2: lo que escribe espera el *sí*.
 6. **Corregir lo cargado:** órdenes deterministas `#N fecha DD/MM` y `partir #N monto + monto`, que se deshacen. La fecha contable de los Haberes UCEMA de fin de mes (primer día hábil del mes siguiente) es una regla automática de la conciliación, no de la IA.
 
+**Ampliación (Franco, 17/12/2026, paso 4):** con el lenguaje natural ya prendido en producción, el paso 4 se hace **en dos partes, una a la vez**.
+
+7. **Parte 1 — agenda, saldos, balances y `deshacer`:** «agendame dentista el viernes a las 15», «tengo 3,7 palos en el fima y 60 lucas en efectivo», «qué balances hay esta semana», «anulá lo que acabo de cargar». Es la misma mecánica del paso 3 (Gemini traduce a la gramática, el código valida con `lenguaje.clasificar`, lo que escribe espera el *sí*): lo que cambia es ampliar las frases de `scripts/probar_lenguaje.py` (`--paso4`) y corregir lo que salga MAL, hasta cero MAL como en los pasos 2 y 3.
+8. **Parte 2 — preguntas libres** («¿cuánto gasté en súper?», «¿gasté más este mes que el pasado?»). Decidido:
+   - **Cómo se responde:** Gemini **traduce la pregunta a una consulta cerrada** (esquema fijo: qué medir, por qué categoría o grupo, en qué período, con qué comparación) y **el código calcula el número real** sobre la base. **Gemini nunca redacta números**: la respuesta la arma el código con su propio texto. Sigue valiendo ADR-0006 §6 (la IA nunca decide plata).
+   - **Confirmación:** las preguntas no escriben, así que **corren sin *sí***, como `resumen` y `agenda`. Todo lo que escribe sigue pidiendo el *sí* (§2).
+   - **Alcance: todo.** Por categoría y por grupo, por período (mes, rango, «este año», «los últimos 30 días») y comparaciones (contra el mes anterior, entre categorías). Si una pregunta no entra en la consulta cerrada, el Secretario lo dice en lugar de inventar.
+   - **Orden:** parte 2 recién después de probar la parte 1 en Fly. Su diseño (esquema de la consulta, módulo y tests) va en `docs/PLAN-LENGUAJE-NATURAL.md` antes de escribir código.
+
 ## Alternativas descartadas
 
 - **Modelo local (`ollama`, como preveía `docs/HERRAMIENTAS-EVALUADAS.md`):** la máquina de Fly tiene 1 GB (no entra ni un modelo chico con la app), la regla del repo prohíbe cómputo pesado en el servidor, y la PC de Franco no está siempre prendida.

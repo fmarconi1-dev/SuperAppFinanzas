@@ -50,10 +50,19 @@ Una fase a la vez: el alcance es "todo", pero sale en pasos, cada uno desplegabl
   - las que salgan de la prueba del paso 2.
 - Memoria corta: los últimos mensajes del ida y vuelta van en el contexto (si `whatsapp_mensajes` no guarda la respuesta del Secretario, una migración la agrega).
 
-## Paso 4 — Agenda, saldos, balances y el resto
+## Paso 4 — Agenda, saldos, balances y preguntas libres (dos partes, ADR-0012 ampliación del 17/12/2026)
 
-- `evento:`/`tarea:` en lenguaje natural («agendame dentista el viernes a las 15»), `fima … efectivo …`, la lista de balances, `deshacer`.
-- Preguntas libres (`¿cuánto gasté en súper?`): Franco las dejó para este paso (3/11).
+### Parte 1 — agenda, saldos, balances y `deshacer` 🟡 (17/12/2026: en código y tests, sin probar en Fly)
+
+> Casi no pidió código: `clasificar` ya validaba `evento:`, `tarea:`, `balances`, `fima` y `deshacer`, y la gramática que ve Gemini (`ayuda`) ya las describe. Lo hecho: 19 frases nuevas en `scripts/probar_lenguaje.py` (`--paso4` corre solo esas), un comparador de agenda que califica por **cuándo** (día y horas; el título distinto es DUDOSA, el día o la hora equivocados son MAL), tests de `clasificar` para cada forma de esas órdenes, y tests de punta a punta (evento y tarea no llegan a Google hasta el *sí*; `agenda` corre directo).
+> Falta: la corrida en Fly (cero MAL) y arreglar en código lo que salga MAL, como en los pasos 2 y 3.
+
+- `evento:`/`tarea:` en lenguaje natural («agendame dentista el viernes a las 15», «recordame llamar al contador»), `fima … efectivo …`, la lista de balances, `deshacer`.
+
+### Parte 2 — preguntas libres ⏳ (decidida el 17/12, sin diseño ni código)
+
+- Preguntas como `¿cuánto gasté en súper?` o `¿gasté más este mes que el pasado?`. **Gemini traduce la pregunta a una consulta cerrada y el código calcula el número**; Gemini nunca redacta cifras. Corre sin *sí* (no escribe). Alcance: por categoría o grupo, por período y comparaciones.
+- Antes de codear: el esquema de la consulta (medida, filtro, período, comparación), dónde vive el cálculo (módulo puro, testeable sin red) y el set de frases para probarla en Fly.
 
 ## Fuera de alcance
 
