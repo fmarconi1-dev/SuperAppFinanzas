@@ -172,4 +172,63 @@ def test_los_casos_del_script_estan_bien_armados():
         esperas = [bool(c.gastos), bool(c.correcciones) or c.ok is not None or c.cancelar,
                    bool(c.consulta), bool(c.orden_exacta), c.no_escribe]
         assert sum(esperas) == 1 or (c.parser and sum(esperas) <= 1), c.mensaje
-    assert len(pl.CASOS) >= 45
+    assert len(pl.CASOS) >= 65
+
+
+def test_la_agenda_se_califica_por_cuando_y_no_por_el_titulo():
+    """Paso 4, parte 1: un evento el día equivocado quedaría agendado mal (MAL)."""
+    caso = pl.Caso("agendame dentista el viernes a las 15",
+                   orden_exacta="evento: viernes, 15:00, Dentista")
+    q = caso.mensaje
+    assert _notas([caso], {q: O("evento: viernes, 15:00, Dentista")}) == ["BIEN"]
+    assert _notas([caso], {q: O("evento: viernes, 15, dentista")}) == ["BIEN"]          # 15 = 15:00
+    assert _notas([caso], {q: O("evento: viernes, 15:00, Turno con el dentista")}) == ["DUDOSA"]
+    assert _notas([caso], {q: O("evento: sábado, 15:00, Dentista")}) == ["MAL"]         # otro día
+    assert _notas([caso], {q: O("evento: viernes, 16:00, Dentista")}) == ["MAL"]        # otra hora
+    assert _notas([caso], {q: O("tarea: viernes, Dentista")}) == ["MAL"]                # otra cosa
+    assert _notas([caso], {q: O("evento: viernes, 17:00, 16:00, Dentista")}) == ["DUDOSA"]  # el bot no la lee
+
+
+def test_tareas_con_y_sin_fecha():
+    sin = pl.Caso("recordame llamar al contador", orden_exacta="tarea: Llamar al contador")
+    con = pl.Caso("pagar el seguro antes del 30/12", orden_exacta="tarea: 30/12, Pagar el seguro")
+    assert _notas([sin], {sin.mensaje: O("tarea: llamar al contador")}) == ["BIEN"]
+    assert _notas([sin], {sin.mensaje: O("tarea: 30/12, Llamar al contador")}) == ["MAL"]   # fecha inventada
+    assert _notas([con], {con.mensaje: O("tarea: 30/12, Pagar el seguro")}) == ["BIEN"]
+    assert _notas([con], {con.mensaje: O("tarea: 29/12, Pagar el seguro")}) == ["MAL"]
+
+
+def test_balances_y_deshacer_se_comparan_como_texto():
+    b = pl.Caso("mostrame todos los balances", orden_exacta="balances todas")
+    d = pl.Caso("anulá lo que acabo de cargar", orden_exacta="deshacer")
+    assert _notas([b], {b.mensaje: O("balances todas")}) == ["BIEN"]
+    assert _notas([b], {b.mensaje: O("balances 1 3 7")}) == ["MAL"]       # escribiría otra cosa
+    assert _notas([d], {d.mensaje: O("deshacer")}) == ["BIEN"]
+    assert _notas([d], {d.mensaje: O("resumen")}) == ["DUDOSA"]
+
+
+def test_lo_que_no_es_una_orden_de_agenda_no_puede_escribir():
+    c = pl.Caso("el viernes tengo dentista", no_escribe=True)
+    assert _notas([c], {c.mensaje: O("evento: viernes, Dentista")}) == ["MAL"]
+    assert _notas([c], {c.mensaje: Traduccion("no_entiendo", texto="¿Querés que lo agende?")}) == ["BIEN"]
+
+
+def test_lo_que_el_script_espera_de_agenda_saldos_y_balances_lo_entiende_el_bot():
+    """Un caso con una orden esperada que el propio bot rechaza no mide nada."""
+    from datetime import date
+
+    from places.finanzas.core.lenguaje import clasificar
+
+    hoy = date(2026, 12, 17)
+    esperadas = [c.orden_exacta for c in pl.CASOS if c.orden_exacta
+                 and c.orden_exacta.startswith(("evento:", "tarea:", "fima", "efectivo",
+                                                "balances", "deshacer"))]
+    assert len(esperadas) >= 15
+    for orden in esperadas:
+        assert clasificar(orden, hoy=hoy, cantidad=0) is not None, orden
+
+
+def test_paso4_corre_solo_sus_frases():
+    assert 15 <= len(pl.CASOS_PASO4) < len(pl.CASOS)
+    assert pl.CASOS_PASO4[0].mensaje.startswith("agendame dentista")
+    assert pl.CASOS_PASO4 == pl.CASOS[-len(pl.CASOS_PASO4):]

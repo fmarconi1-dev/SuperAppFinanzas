@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: 2e45a7c69045 -->
+<!-- huella: c2abbc1e4dd5 -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 
@@ -80,3 +80,5 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 - `test_mejoras_diciembre.py`: tests del LIKE escapado, `fmt_pct` en core, el import de Inicio y el grupo de TOTAL GASTOS (17/12/2026).
 
 - `test_lenguaje_natural.py`: el arranque informa si el lenguaje natural está prendido, sin filtrar la clave (17/12/2026).
+
+- Paso 4 parte 1 (17/12/2026): `test_probar_lenguaje.py` cubre el comparador de agenda y `--paso4`; `test_lenguaje_natural.py` suma los casos de `clasificar` de agenda, saldos, balances y deshacer, y cinco de punta a punta (evento y tarea esperan el *sí*, `agenda` corre directo).

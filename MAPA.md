@@ -8,7 +8,7 @@
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-17 3637ffe docs: ESTADO limpio (una sola versiÃ³n vigente) y plan para prender la Fase E · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-17 7842bab docs: ADR-0012, ampliaciÃ³n del 17/12 (paso 4 en dos partes; preguntas libres por consulta cerrada) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -214,15 +214,15 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `places\finanzas\views/` → `core/` (11)
 - `places\finanzas\core/` → `core\api/` (8)
 - `scripts\perf/` → `core/` (8)
-- `./` → `core\api/` (5)
 - `./` → `core/` (5)
+- `./` → `core\api/` (5)
 - `scripts/` → `core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (86 commits)
+- `.mapa/mapa.json` + `MAPA.md` (87 commits)
 - `.mapa/mapa.json` + `ESTADO.md` (54 commits)
 - `ESTADO.md` + `MAPA.md` (54 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)

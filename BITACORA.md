@@ -19,6 +19,11 @@ Qué se hizo, cuándo y **por qué**, a nivel proyecto. Una entrada por sesión 
 
 ---
 
+## 2026-12-17 (noche) — Fase E, paso 4: decisiones y parte 1 (agenda, saldos, balances, deshacer)
+
+- **ADR-0012, ampliación del 17/12:** las preguntas libres (parte 2) se responden con una consulta cerrada que traduce Gemini y calcula el código (Gemini no redacta números), corren sin *sí* y cubren categoría, período y comparaciones. Franco pidió ir paso a paso: primero la parte 1.
+- **Parte 1, en código y tests, sin probar en Fly:** `clasificar` ya cubría esas órdenes; se sumaron 19 frases a `probar_lenguaje.py` (`--paso4`), el calificador por día y hora, y los tests. Falta la corrida en Fly (cero MAL).
+
 ## 2026-12-17 — Arreglos de la revisión, ESTADO limpio y Fase E lista para prender
 
 - Revisión de las 20 mejoras: `fmt_pct` pasó a `core/formato.py`, el buscador escapa `%`/`_` y el semáforo de TOTAL GASTOS tiene su constante (`e4f72f5`).

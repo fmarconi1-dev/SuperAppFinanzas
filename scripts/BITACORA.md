@@ -1,6 +1,6 @@
 # scripts/
 
-<!-- huella: 59a903b0c859 -->
+<!-- huella: ed465bcc7e93 -->
 
 Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa.
 
@@ -42,3 +42,5 @@ Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación
 ## Proximo paso
 
 —
+
+- `probar_lenguaje.py` (17/12/2026, paso 4 parte 1): 19 frases nuevas de agenda, saldos, balances y `deshacer`; `--paso4` corre solo esas; los eventos y tareas se califican por día y hora (`_nota_de_agenda`).

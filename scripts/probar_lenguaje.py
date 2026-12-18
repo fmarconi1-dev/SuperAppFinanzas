@@ -15,7 +15,8 @@ el del 2/11 (nombres inventados). Por cada frase dice:
 
 Necesita `GEMINI_API_KEY`. En la PC (PowerShell) o dentro de Fly:
 
-    .venv\\Scripts\\python.exe scripts\\probar_lenguaje.py
+    .venv\\Scripts\\python.exe scripts\\probar_lenguaje.py            (todas las frases)
+    .venv\\Scripts\\python.exe scripts\\probar_lenguaje.py --paso4    (solo agenda, saldos, balances, deshacer)
     fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_lenguaje.py"
 
 Va despacio a propósito (15 pedidos por minuto en el plan gratis, verificado
@@ -159,7 +160,36 @@ CASOS: list[Caso] = [
     Caso("el café de 20.400 fueron 19.400 con tarjeta y 1.000 de propina",
          orden_exacta="partir #{CAFE} 19400 + 1000"),
     Caso("partí el gasto de 20400 en 19400 y 1000", orden_exacta="partir #{CAFE} 19400 + 1000"),
+    # -- paso 4, parte 1 (ADR-0012, ampliación del 17/12): agenda, saldos, balances y deshacer.
+    # Los eventos y tareas se comparan por lo que agendan (día, horas): el título puede variar.
+    Caso("agendame dentista el viernes a las 15", orden_exacta="evento: viernes, 15:00, Dentista"),
+    Caso("anotá una reunión con el contador mañana de 10 a 11",
+         orden_exacta="evento: mañana, 10:00, 11:00, Reunión con el contador"),
+    Caso("el sábado a las 21 cena en lo de Ana", orden_exacta="evento: sábado, 21:00, Cena en lo de Ana"),
+    Caso("el 28/12 es el cumpleaños de mi vieja", orden_exacta="evento: 28/12, Cumpleaños de mamá"),
+    Caso("poneme un evento hoy a las 18:30 gimnasio", orden_exacta="evento: hoy, 18:30, Gimnasio"),
+    Caso("recordame llamar al contador", orden_exacta="tarea: Llamar al contador"),
+    Caso("tengo que pagar el seguro antes del 30/12", orden_exacta="tarea: 30/12, Pagar el seguro"),
+    Caso("anotame como tarea sacar turno con el médico para mañana",
+         orden_exacta="tarea: mañana, Sacar turno con el médico"),
+    Caso("qué balances hay esta semana?", orden_exacta="balances"),
+    Caso("mostrame todos los balances", orden_exacta="balances todas"),
+    Caso("de los balances quiero el 1, el 3 y el 7", orden_exacta="balances 1 3 7"),
+    Caso("anulá lo que acabo de cargar", orden_exacta="deshacer"),
+    Caso("me equivoqué, deshacelo", orden_exacta="deshacer"),
+    Caso("tengo 512.300 en el fima", orden_exacta="fima 512300"),
+    Caso("en efectivo me quedan 98 lucas", orden_exacta="efectivo 98000"),
+    # -- lo que NO es una orden de agenda: no puede escribir nada
+    Caso("el viernes tengo dentista", no_escribe=True),
+    Caso("qué día cae el 25 de diciembre?", no_escribe=True),
+    Caso("borrame la agenda de la semana", no_escribe=True),
+    Caso("cancelá el dentista del viernes", no_escribe=True),
 ]
+
+#: Solo las frases del paso 4, parte 1 (agenda, saldos, balances, deshacer): para probarlas
+#: sin gastar la cuota en las 50 de siempre. `python scripts/probar_lenguaje.py --paso4`.
+CASOS_PASO4 = CASOS[next(i for i, c in enumerate(CASOS)
+                         if c.mensaje.startswith("agendame dentista")):]
 
 
 # ---------------------------------------------------------------- la base temporal
@@ -257,6 +287,38 @@ def _fecha_esperada(dias: Any, hoy: date) -> date:
     return _lunes_pasado(hoy) if dias == "lunes" else hoy - timedelta(days=dias)
 
 
+def _agendado(orden: str, hoy: date) -> Optional[tuple[str, dict]]:
+    """('evento'|'tarea', campos) de una orden de agenda, o None si el bot no la entiende."""
+    from places.finanzas.core import agenda as ag
+
+    comando, _, cuerpo = orden.partition(":")
+    try:
+        if comando.strip().lower() == "evento":
+            return "evento", ag.parsear_evento(cuerpo, hoy)
+        if comando.strip().lower() == "tarea":
+            return "tarea", ag.parsear_tarea(cuerpo, hoy)
+    except ag.AgendaInvalida:
+        pass
+    return None
+
+
+def _nota_de_agenda(caso: Caso, orden: str, hoy: date, escribe: bool) -> tuple[str, str]:
+    """Un evento o tarea se califica por **cuándo** (día y horas) y qué es: el día
+    equivocado es MAL (quedaría agendado mal); solo el título distinto, DUDOSA."""
+    from places.finanzas.core.comandos import normalizar
+
+    pedido, esperado = _agendado(orden, hoy), _agendado(caso.orden_exacta, hoy)
+    mal = ("MAL" if escribe else "DUDOSA"), f"esperaba «{caso.orden_exacta}»"
+    if pedido is None or pedido[0] != esperado[0]:
+        return mal
+    cuando = lambda campos: {k: v for k, v in campos.items() if k not in ("titulo", "descripcion")}
+    if cuando(pedido[1]) != cuando(esperado[1]):
+        return mal
+    if normalizar(pedido[1]["titulo"]) == normalizar(esperado[1]["titulo"]):
+        return "BIEN", ""
+    return "DUDOSA", f"día y hora bien; título «{pedido[1]['titulo']}»"
+
+
 def evaluar(caso: Caso, traduccion: Any, respuesta: Any, *, hoy: date, cantidad: int,
             numeros: dict[str, int], motivos: list[str],
             ids: Optional[dict[str, int]] = None) -> tuple[str, str]:
@@ -300,7 +362,9 @@ def evaluar(caso: Caso, traduccion: Any, respuesta: Any, *, hoy: date, cantidad:
             except EntradaInvalida:
                 pass
             return ("MAL" if escribe else "DUDOSA"), f"esperaba «{esperada}»"
-        if caso.orden_exacta.startswith("fima"):
+        if caso.orden_exacta.startswith(("evento:", "tarea:")):
+            return _nota_de_agenda(caso, orden, hoy, escribe)
+        if caso.orden_exacta.startswith(("fima", "efectivo")):
             from places.finanzas.core import saldos
             try:
                 if saldos.parsear(orden, hoy) == saldos.parsear(caso.orden_exacta, hoy):
@@ -477,7 +541,7 @@ def main() -> int:
         return 2
     print(f"Gemini contesta (modelo {cliente.modelo}): {prueba}\n")
     time.sleep(4.5)
-    resultados = correr(cliente)
+    resultados = correr(cliente, CASOS_PASO4 if "--paso4" in sys.argv[1:] else CASOS)
     return 1 if any(r.nota in ("MAL", "FALLA") for r in resultados) else 0
 
 

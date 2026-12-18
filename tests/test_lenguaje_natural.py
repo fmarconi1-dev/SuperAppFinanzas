@@ -417,6 +417,64 @@ def test_en_modo_gemini_el_si_va_a_lo_que_espera(db):
     assert _p(db, "sí", t).resultado == "cargado" and len(t.pedidos) == pedidos
 
 
+# ---------------------------------------------------------------- agenda (paso 4, parte 1)
+
+def _pa(db, texto, agenda, traductor=None):
+    return procesar(db, texto, user_id=UID, ahora=AHORA, agenda=agenda, traductor=traductor)
+
+
+def test_un_evento_en_lenguaje_natural_no_se_agenda_hasta_el_si(db):
+    from tests.test_agenda_whatsapp import AgendaFalsa
+
+    falsa = AgendaFalsa()
+    t = _orden("evento: lunes, 15:00, Dentista")
+    r = _pa(db, "agendame dentista el lunes a las 15", falsa, t)
+    assert r.resultado == "pendiente" and "Entendí:\nevento: lunes, 15:00, Dentista" in r.texto
+    assert falsa.llamados == []                      # Google no se enteró todavía
+    r = _pa(db, "sí", falsa)
+    assert r.resultado == "agendado" and "Dentista" in r.texto
+    assert [(a, c["titulo"], c["hora_inicio"]) for a, c in falsa.llamados] == [
+        ("crear_evento", "Dentista", "15:00")]
+
+
+def test_una_tarea_en_lenguaje_natural_espera_el_si_y_con_no_no_se_crea(db):
+    from tests.test_agenda_whatsapp import AgendaFalsa
+
+    falsa = AgendaFalsa()
+    _pa(db, "recordame llamar al contador", falsa, _orden("tarea: Llamar al contador"))
+    assert _pa(db, "no", falsa).resultado == "rechazado" and falsa.llamados == []
+    falsa2 = AgendaFalsa()
+    _pa(db, "recordame llamar al contador", falsa2, _orden("tarea: Llamar al contador"))
+    assert _pa(db, "sí", falsa2).resultado == "agendado"
+    assert [a for a, _ in falsa2.llamados] == ["crear_tarea"]
+
+
+def test_un_evento_con_fecha_imposible_se_descarta_sin_preguntar(db):
+    from tests.test_agenda_whatsapp import AgendaFalsa
+
+    falsa = AgendaFalsa()
+    r = _pa(db, "agendame algo el 31 de febrero", falsa, _orden("evento: 31/02, algo"))
+    assert r.resultado == "rechazado" and "Entendí" not in r.texto
+    assert _pa(db, "sí", falsa).resultado != "agendado" and falsa.llamados == []
+
+
+def test_la_agenda_traducida_corre_sin_el_si_porque_solo_lee(db):
+    from tests.test_agenda_whatsapp import AgendaFalsa
+
+    falsa = AgendaFalsa()
+    r = _pa(db, "qué tengo esta semana?", falsa, _orden("agenda"))
+    assert r.resultado == "consulta" and "Agenda de la semana" in r.texto
+    assert [a for a, _ in falsa.llamados] == ["resumen_semana"]
+
+
+def test_un_deshacer_traducido_pide_el_si(db):
+    _p(db, "5000, compras")
+    r = _p(db, "anulá lo que acabo de cargar", _orden("deshacer"))
+    assert r.resultado == "pendiente" and "Entendí:\ndeshacer" in r.texto
+    assert len(_txns(db)) == 1                      # nada se borró antes del sí
+    assert _p(db, "no").resultado == "rechazado" and len(_txns(db)) == 1
+
+
 # ---------------------------------------------------------------- clasificar
 
 @pytest.mark.parametrize("orden,cantidad,esperado", [
@@ -427,6 +485,34 @@ def test_en_modo_gemini_el_si_va_a_lo_que_espera(db):
     ("+404625, haberes ucema", 0, "escribe"),
     ("evento: viernes, 15:00, Dentista", 0, "escribe"),
     ("evento: el 31/02, algo", 0, None),
+    # Paso 4, parte 1 (ADR-0012, ampliación del 17/12): agenda, saldos, balances, deshacer.
+    ("evento: viernes, 15:00, 16:00, Dentista", 0, "escribe"),
+    ("evento: viernes, 15:00-16:00, Dentista", 0, "escribe"),
+    ("evento: mañana, 9:30, Reunión", 0, "escribe"),
+    ("evento: 20/12, Cumple de Juan", 0, "escribe"),               # todo el día
+    ("Evento: viernes, 15, Dentista", 0, "escribe"),
+    ("evento: viernes, 17:00, 16:00, Dentista", 0, None),          # termina antes de empezar
+    ("evento: el viernes, 15:00, Dentista", 0, None),              # «el viernes» no es una fecha
+    ("evento: viernes", 0, None),                                  # sin título
+    ("tarea: Llamar al contador", 0, "escribe"),
+    ("tarea: 25/12, Pagar seguro", 0, "escribe"),
+    ("TAREA: pagar la luz", 0, "escribe"),
+    ("tarea:", 0, None),
+    ("tarea: 31/02, algo", 0, None),
+    ("balances", 0, "escribe"),                                    # arma la lista: queda esperando
+    ("balances 1 3 7", 0, "escribe"),                              # agenda los elegidos
+    ("balances AAPL MSFT", 0, "escribe"),
+    ("balances todas", 0, "consulta"),
+    ("balances todos", 0, "consulta"),
+    ("deshacer", 0, "escribe"),
+    ("Deshacer!", 0, "escribe"),
+    ("borrar ultimo", 0, "escribe"),
+    ("deshacé", 0, None),                                          # fuera de la gramática: Gemini lo traduce
+    ("fima 3700000 efectivo 60000", 0, "propone"),
+    ("fima 512300", 0, "propone"),
+    ("efectivo 98000", 0, "propone"),
+    ("semana", 0, "consulta"),
+    ("saldo", 0, "consulta"),
     ("fima 512.300 efectivo 98.000", 0, "propone"),
     ("1500, compras\n3000, transportes", 0, "propone"),
     ("1 compras, 2 no, ok", 3, "escribe"),
