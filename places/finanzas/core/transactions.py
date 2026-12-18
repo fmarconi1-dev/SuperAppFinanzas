@@ -285,8 +285,13 @@ def buscar_movimientos(
     wid = resolve_workspace_id(conn, _uid(user_id))
     where, params = ["workspace_id = ?"], [wid]
     if texto and texto.strip():
-        where.append("(LOWER(COALESCE(comentario, '')) LIKE ? OR LOWER(motivo) LIKE ?)")
-        patron = f"%{texto.strip().lower()}%"
+        where.append(
+            "(LOWER(COALESCE(comentario, '')) LIKE ? ESCAPE '\\' "
+            "OR LOWER(motivo) LIKE ? ESCAPE '\\')"
+        )
+        # `%` y `_` escritos por el usuario se buscan literalmente, no como comodín.
+        crudo = texto.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        patron = f"%{crudo}%"
         params += [patron, patron]
     if motivos:
         where.append(f"motivo IN ({','.join('?' for _ in motivos)})")

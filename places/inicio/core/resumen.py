@@ -73,7 +73,7 @@ def formatear_variacion(v: Optional[float]) -> Optional[str]:
     """
     if v is None:
         return None
-    from places.finanzas.helpers._format import fmt_pct
+    from core.formato import fmt_pct
     # Con signo explícito y el menos ASCII (st.metric decide flecha y color por él).
     return fmt_pct(v, signo=True)
 

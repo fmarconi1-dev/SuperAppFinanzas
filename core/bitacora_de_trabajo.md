@@ -74,3 +74,6 @@
 - **Qué:** M26 `whatsapp_vinculos`; `core/api/vinculos.py`; el servidor decide por remitente (Franco, vinculado o desconocido) y cada trabajo lleva su workspace; el prefijo del estado del canal vive en `context.py`; `scripts/vincular_whatsapp.py`.
 - **Por qué:** una familiar de Franco va a tener su propio Secretario de gastos dentro del sistema de Franco, sin cruzarse con lo de él.
 - **Estado:** 🟡 en `main`, sin desplegar. Suite: 1200 passed.
+
+## 17/12/2026 — `core/formato.py`
+`fmt_pct` y `_es_ar` (formato numérico argentino) se movieron de `places/finanzas/helpers/_format.py` a `core/formato.py`, para que Inicio no importe helpers de Finanzas. `_format.py` los re-exporta. En el mismo ajuste: `buscar_movimientos` escapa `%`, `_` y `\` del texto buscado (`LIKE … ESCAPE`), y `_semaforo.GRUPO_TOTAL_GASTOS` nombra el grupo representante de la fila TOTAL GASTOS.

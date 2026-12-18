@@ -209,3 +209,43 @@ def test_buscador_de_movimientos(base):
         assert [t["comentario"] for t in buscar_movimientos(conn, user_id=1, texto="super")] == ["Super Día"]
         assert {t["motivo"] for t in buscar_movimientos(conn, user_id=1, motivos=["Inversiones"])} == {"Inversiones"}
         assert len(buscar_movimientos(conn, user_id=1, desde=hoy, hasta=hoy)) == 1
+
+
+def test_buscador_trata_porcentaje_y_guion_bajo_como_texto_literal(base):
+    from places.finanzas.core.transactions import buscar_movimientos, insertar_sin_backup
+
+    hoy = date.today()
+    with connect(base) as conn:
+        insertar_sin_backup(conn, hoy, "Compras", pasivos=1, comentario="descuento 100% off", user_id=1)
+        insertar_sin_backup(conn, hoy, "Compras", pasivos=1, comentario="descuento 1000 off", user_id=1)
+        insertar_sin_backup(conn, hoy, "Compras", pasivos=1, comentario="a_b", user_id=1)
+        insertar_sin_backup(conn, hoy, "Compras", pasivos=1, comentario="axb", user_id=1)
+        insertar_sin_backup(conn, hoy, "Compras", pasivos=1, comentario=r"ruta\x", user_id=1)
+
+        def buscar(t):
+            return [m["comentario"] for m in buscar_movimientos(conn, user_id=1, texto=t)]
+
+        assert buscar("100%") == ["descuento 100% off"]      # `%` no es comodín
+        assert buscar("a_b") == ["a_b"]                      # `_` no es "cualquier letra"
+        assert buscar("%") == ["descuento 100% off"]
+        assert buscar(r"\x") == [r"ruta\x"]                  # la barra tampoco rompe
+
+
+def test_fmt_pct_vive_en_core_y_se_reexporta():
+    from core import formato
+    from places.finanzas.helpers import _format
+
+    assert _format.fmt_pct is formato.fmt_pct
+    assert formato.fmt_pct(9.2, signo=True) == "+9,2%"
+
+
+def test_resumen_de_inicio_no_importa_helpers_de_finanzas():
+    from pathlib import Path
+    import places.inicio.core.resumen as r
+
+    assert "places.finanzas.helpers" not in Path(r.__file__).read_text(encoding="utf-8")
+
+
+def test_total_de_gastos_usa_grupo_de_gasto_en_el_semaforo():
+    assert sem.es_de_gasto(sem.GRUPO_TOTAL_GASTOS)
+    assert sem.color_semaforo(sem.GRUPO_TOTAL_GASTOS, 120) == sem.ROJO

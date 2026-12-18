@@ -112,7 +112,7 @@ def _build_display_df(
     t = _totales(df, desahorro)
     for nombre, grupo_sem, prev, real in (
         ("TOTAL INGRESOS", "Ingreso", t["ing_prev"], t["ing_real"]),
-        ("TOTAL GASTOS (consumo)", "Gasto Fijo", t["gas_prev"], t["gas_real"]),
+        ("TOTAL GASTOS (consumo)", sem.GRUPO_TOTAL_GASTOS, t["gas_prev"], t["gas_real"]),
         ("TOTAL INVERSIÓN / AHORRO", "Inversion", t["inv_prev"], t["inv_real"]),
     ):
         f, c = _fila_tabla(nombre, "", "", prev, real, grupo_sem)

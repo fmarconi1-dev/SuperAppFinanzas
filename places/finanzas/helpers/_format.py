@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import math
 
+from core.formato import _es_ar, fmt_pct  # noqa: F401  (fmt_pct se re-exporta: lo importan las vistas)
+
 
 def _is_nan(v) -> bool:
     return isinstance(v, float) and math.isnan(v)
@@ -48,32 +50,12 @@ def fmt_ars_corto(value: float | None) -> str:
     return fmt_ars(value)
 
 
-def _es_ar(numero: float, decimales: int) -> str:
-    """1234567.891 → '1.234.567,89' (puntos de miles, coma decimal)."""
-    s = f"{numero:,.{decimales}f}"
-    return s.replace(",", "X").replace(".", ",").replace("X", ".")
-
-
 def fmt_usd(value: float | None) -> str:
     """Dólares al estilo argentino: USD 1.505,40."""
     if value is None or _is_nan(value):
         return "—"
     neg = value < 0
     return f"{'-' if neg else ''}USD {_es_ar(abs(value), 2)}"
-
-
-def fmt_pct(value: float | None, decimales: int = 1, signo: bool = False) -> str:
-    """Porcentaje argentino: 9,2% / -9,2% (con `signo=True`, +9,2%).
-
-    `value` ya viene en puntos porcentuales (9.2 = 9,2%). El menos es el ASCII
-    "-" a propósito (st.metric decide la flecha mirando ese carácter).
-    """
-    if value is None or _is_nan(value):
-        return "—"
-    s = _es_ar(abs(value), decimales)
-    if value < 0 and float(s.replace(".", "").replace(",", ".")) != 0:
-        return f"-{s}%"
-    return f"+{s}%" if signo else f"{s}%"
 
 
 MESES_CORTOS_ES = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun",

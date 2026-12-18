@@ -24,6 +24,11 @@ SIN_META = "Sin meta"
 
 _GRUPOS_GASTO = ("Gasto Fijo", "Gasto Variable", "Sin categorizar")
 
+#: Grupo "representante" para pintar una fila de TOTAL de gastos: los totales no
+#: tienen grupo propio, y `color_semaforo` solo necesita saber si la fila es de
+#: gasto (pasarse es malo). Cualquier grupo de `_GRUPOS_GASTO` da el mismo color.
+GRUPO_TOTAL_GASTOS = "Gasto Fijo"
+
 
 def _hay(valor: Optional[float]) -> bool:
     return valor is not None and not (isinstance(valor, float) and math.isnan(valor))
