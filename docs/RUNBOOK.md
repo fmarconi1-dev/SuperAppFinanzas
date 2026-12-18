@@ -362,3 +362,11 @@ los cuatro arreglados:
 **Si vuelve a aparecer:** mirá si alguna transacción nueva usa `BEGIN` a secas y
 escribe después de leer. Cubierto por `tests/test_db_concurrencia.py`, que
 levanta dos hilos de verdad y falla si se revierte cualquiera de los cuatro.
+
+### ⚠️ Una prueba larga por `fly ssh` se corta sola: `remote command exited without exit status`
+
+Misma causa que el de arriba: `auto_stop_machines = true`. **Una sesión SSH no cuenta como tráfico**, así que a los ~5 minutos sin visitas Fly apaga la máquina **aunque esté corriendo un comando** (en el log: `Sending signal SIGINT to main child process` y `reboot: Restarting system`). Pasó el 17/12/2026 con `probar_lenguaje.py` (69 frases, ~7 minutos): el script no se cayó, lo cortó Fly.
+
+- **Cortar la prueba en tandas**: `python /app/scripts/probar_lenguaje.py --desde 1 --hasta 35`, y después `--desde 36 --hasta 69`.
+- **O mantener la máquina despierta** mientras corre: desde la PC, un `Invoke-WebRequest https://superapp-finanzas.fly.dev/_stcore/health` cada 25 segundos (en bash: `while true; do curl -s .../_stcore/health; sleep 25; done &`). Es tráfico HTTP de verdad y no cambia la configuración.
+- Para probar código **sin desplegar**, se puede copiar `/app` a `/tmp/ov` dentro de la máquina (sin `data/`), subir encima los archivos cambiados con `fly ssh sftp put` (no pisa: hay que borrar el destino antes; en Git Bash, `MSYS_NO_PATHCONV=1` para que `/tmp/...` no se convierta en una ruta de Windows) y correr `python /tmp/ov/scripts/...`. La app sigue con su código; `/tmp` se borra al reiniciar.

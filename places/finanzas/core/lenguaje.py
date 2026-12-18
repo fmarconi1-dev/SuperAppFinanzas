@@ -98,6 +98,7 @@ _NUM_DIA = {"lunes": 0, "martes": 1, "miercoles": 2, "jueves": 3, "viernes": 4,
             "sabado": 5, "domingo": 6}
 _RE_DIA = re.compile(r"\b(" + "|".join(_NUM_DIA) + r")\b")
 _RE_FECHA_EN_MENSAJE = re.compile(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b")
+_RE_PARECE_FECHA = re.compile(r"^\s*(?:\d{1,2}/\d{1,2}(?:/\d{2,4})?|\d{4}-\d{1,2}-\d{1,2})\s*$")
 _RE_HACIA_ADELANTE = re.compile(r"\b(proximo|que viene|siguiente)\b")
 
 
@@ -147,6 +148,31 @@ def _fecha_del_mensaje(mensaje: str, fecha: Optional[date], hoy: date, *,
     return True, (next(iter(esperadas)) if len(dias) == 1 else None)
 
 
+_MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+          "septiembre", "setiembre", "octubre", "noviembre", "diciembre")
+_RE_DIJO_UN_CUANDO = re.compile(
+    r"\b(hace|pasad[oa]s?|anterior|semana|mes|dias?|anoche|ayer|anteayer|antier|antes|ultim[oa]s?|"
+    r"principio|fin|finde|" + "|".join(_MESES) + r")\b")
+
+
+def _fecha_inventada(mensaje: str, fecha: date, hoy: date) -> bool:
+    """¿La fecha de un gasto no sale de nada de lo que dijo Franco?
+
+    Fly, 17/12: «me cobraron 2 lucas de comisión en el banco» → «ayer 2000, Impuestos».
+    Un gasto sin fecha es de hoy; una fecha que no es hoy tiene que tener un porqué en el
+    mensaje: una palabra de cuándo (ayer, hace, pasado, un mes…), una fecha, un día de la
+    semana o el número del día («el 12»). Si no, la inventó Gemini.
+    """
+    if fecha == hoy:
+        return False
+    t = normalizar(mensaje)
+    if _RE_DIJO_UN_CUANDO.search(t) or _RE_DIA.search(t):
+        return False
+    if fecha in _fechas_que_dijo(mensaje, hoy):
+        return False
+    return fecha.day not in {int(x) for x in re.findall(r"(?<![\d.,])(\d{1,2})(?![\d.,]\d)", t)}
+
+
 def _con_dias_de_la_semana(orden: str, mensaje: str, hoy: date) -> Optional[str]:
     """La orden con las fechas de los días de la semana que el mensaje nombra resueltas
     por el código. None si no se puede saber cuál es (varios días y una fecha dudosa)."""
@@ -163,11 +189,16 @@ def _renglon_con_dia(renglon: str, mensaje: str, hoy: date) -> Optional[str]:
     if m := _RE_COMANDO_AGENDA.match(renglon):                    # evento: / tarea:
         comando, cuerpo = m.group(1).lower(), m.group(2)
         partes = [p for p in ag._RE_SEPARADOR.split(cuerpo.strip()) if p]
+        leer = ag.parsear_evento if comando == "evento" else ag.parsear_tarea
         try:
-            fecha = (ag.parsear_evento if comando == "evento" else ag.parsear_tarea)(cuerpo, hoy)
+            fecha = leer(cuerpo, hoy)
+            f = date.fromisoformat(fecha["fecha"]) if fecha["fecha"] else None
         except ag.AgendaInvalida:
-            return renglon                                        # `clasificar` la descarta
-        f = date.fromisoformat(fecha["fecha"]) if fecha["fecha"] else None
+            # Una fecha que el bot rechaza (Fly, 17/12: «el sábado a las 21» → 17/10/2026,
+            # ya pasada) también se arregla si el mensaje dice el día de la semana.
+            if not partes or not _RE_PARECE_FECHA.match(partes[0]):
+                return renglon                                    # `clasificar` la descarta
+            f = hoy - timedelta(days=3650)                        # una fecha que no sirve
         cambiar, nueva = _fecha_del_mensaje(mensaje, f, hoy, futuro=True)
         if not cambiar:
             return renglon
@@ -191,14 +222,121 @@ def _renglon_con_dia(renglon: str, mensaje: str, hoy: date) -> Optional[str]:
     except EntradaInvalida:
         return renglon
     cambiar, nueva = _fecha_del_mensaje(mensaje, g.fecha, hoy, futuro=False)
-    if not cambiar:
+    if not cambiar and not _fecha_inventada(mensaje, g.fecha, hoy):
         return renglon
-    if nueva is None:
+    if cambiar and nueva is None:
         return None
     resto = renglon.strip()
     if (f := _RE_FECHA_INICIO.match(resto)) and _RE_MONTO_INICIO.match(resto[f.end():]):
         resto = resto[f.end():]                                   # fuera la fecha de Gemini
-    return f"{nueva:%d/%m/%Y}, {resto}"
+    return f"{nueva:%d/%m/%Y}, {resto}" if cambiar else resto      # sin fecha = hoy
+
+
+# -- Lo que Gemini no sabe hacer solo (Fly, 17/12/2026, pruebas del paso 4). Cada una es una
+# corrección o un descarte en código, con su test: el modelo no contesta siempre igual.
+
+_RE_SOLO_ELECCION = re.compile(r"^\s*(?:\d+|todas|todos)(?:[\s,]+(?:\d+|todas|todos))*\s*$", re.IGNORECASE)
+_RE_FIMA_EFECTIVO = re.compile(r"^(\s*)fima\s+(efectivo|efvo)\b", re.IGNORECASE)
+_HORA_EN_PALABRAS = {"una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6,
+                     "siete": 7, "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12}
+
+
+def _con_la_gramatica(orden: str, mensaje: str) -> str:
+    """Balances y saldos con la forma que entiende el bot.
+
+    * «mostrame todos los balances» → «balances» (la lista de la semana) en vez de
+      «balances todas»; «el 1, el 3 y el 7» de los balances → «1 3 7» sin la palabra
+      *balances* (el bot no sabe a qué se refiere sin una lista abierta).
+    * «en efectivo me quedan 98 lucas» → «fima efectivo 98000»: el *fima* sobra.
+    """
+    t, o = normalizar(mensaje), normalizar(orden).strip(" .")
+    if "balance" in t:
+        pide_todas = re.search(r"\b(todos|todas|resto|demas)\b", t)
+        if o == "balances" and pide_todas:
+            return "balances todas"
+        if o in ("balances todas", "balances todos") and not pide_todas:
+            return "balances"          # «qué balances hay esta semana?» es la lista de la semana
+        if _RE_SOLO_ELECCION.match(o):
+            return "balances " + re.sub(r"[\s,]+", " ", orden.strip(" .,"))
+    return _RE_FIMA_EFECTIVO.sub(r"\1\2", orden)
+
+
+def _horas_que_dijo(mensaje: str) -> set[int]:
+    """Las horas (0–23) que el mensaje nombra: «a las 15», «15:30», «las tres», «mediodía»."""
+    t = normalizar(mensaje)
+    t = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b", " ", t)           # las fechas no son horas
+    horas = {int(x) for x in re.findall(r"(?<![\d.,:])(\d{1,2})(?![\d.,]\d)", t) if int(x) < 24}
+    for palabra, h in _HORA_EN_PALABRAS.items():
+        if re.search(rf"\b(?:las|la)\s+{palabra}\b", t):
+            horas.add(h)
+    if "mediodia" in t:
+        horas.add(12)
+    if "medianoche" in t:
+        horas |= {0, 12}
+    return horas
+
+
+def _dijo_la_hora(h: int, dichas: set[int]) -> bool:
+    return h in dichas or (h >= 12 and h - 12 in dichas) or (h == 0 and 12 in dichas)
+
+
+def _sin_horas_inventadas(orden: str, mensaje: str, hoy: date) -> Optional[str]:
+    """Un evento solo lleva las horas que el mensaje dijo.
+
+    Fly, 17/12: «el viernes tengo dentista» → «evento: viernes, 15:00-16:00, Dentista».
+    Si la hora de inicio no está en el mensaje, no se agenda (None); si lo que sobra es
+    la de fin (un «a las 15» al que Gemini le puso una hora de duración), se la saca.
+    """
+    renglones = []
+    for renglon in orden.splitlines():
+        m = _RE_COMANDO_AGENDA.match(renglon)
+        if not m or m.group(1).lower() != "evento":
+            renglones.append(renglon)
+            continue
+        try:
+            ev = ag.parsear_evento(m.group(2), hoy)
+        except ag.AgendaInvalida:
+            renglones.append(renglon)
+            continue
+        dichas = _horas_que_dijo(mensaje)
+        if ev["hora_inicio"] and not _dijo_la_hora(int(ev["hora_inicio"][:2]), dichas):
+            return None
+        if ev["hora_fin"] and not _dijo_la_hora(int(ev["hora_fin"][:2]), dichas):
+            ev["hora_fin"] = None
+            renglon = "evento: " + ", ".join(
+                x for x in (ev["fecha"], ev["hora_inicio"], ev["titulo"], ev["descripcion"]) if x)
+        renglones.append(renglon)
+    return "\n".join(renglones)
+
+
+def _sin_fecha_como_monto(orden: str, hoy: date) -> Optional[str]:
+    """Un «25/12, Pagar seguro» no es un gasto: es una fecha leída como la cuenta 25 ÷ 12.
+
+    Fly, 17/12: «tengo que pagar el seguro antes del 30/12» → «25/12, Pagar seguro», un
+    gasto de $2,08. Un monto que es solo «DD/MM» se descarta: los gastos con cuenta
+    llevan montos de verdad (`12.000/3`).
+    """
+    for renglon in orden.splitlines():
+        if "," not in renglon:
+            continue
+        try:
+            g = parsear_gasto(renglon, hoy)
+        except EntradaInvalida:
+            continue
+        if g.cuenta and re.fullmatch(r"\d{1,2}/\d{1,2}", g.cuenta):
+            return None
+    return orden
+
+
+def _corregida(orden: str, mensaje: str, hoy: date) -> Optional[str]:
+    """La traducción de Gemini con todas las correcciones de código, o None si hay que descartarla."""
+    orden = _con_la_gramatica(orden, mensaje)
+    for paso in (lambda o: _con_dias_de_la_semana(o, mensaje, hoy),
+                 lambda o: _sin_horas_inventadas(o, mensaje, hoy),
+                 lambda o: _sin_fecha_como_monto(o, hoy)):
+        if (orden := paso(orden)) is None:
+            return None
+    return orden
 
 
 # -- ¿Qué renglones nombró Franco? (segunda corrida en Fly, 4/11/2026: «el profe es
@@ -542,7 +680,7 @@ def entender(
     # Las correcciones a la propuesta no llevan fecha («5 Haberes UCEMA, 6 compras» también
     # se lee como un gasto): ahí no hay días de la semana que resolver.
     if orden is not None and not (cantidad and _leer_respuesta_lote(orden, cantidad)):
-        orden = _con_dias_de_la_semana(orden, texto, hoy)
+        orden = _corregida(orden, texto, hoy)
     if orden is None:
         return de_siempre()
     clase = clasificar(orden, hoy=hoy, cantidad=cantidad)

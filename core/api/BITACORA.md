@@ -1,6 +1,6 @@
 # core/api/
 
-<!-- huella: bd6f4b9b2547 -->
+<!-- huella: 1fdbf2e65898 -->
 
 Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla).
 
@@ -67,3 +67,5 @@ Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webh
 ## Proximo paso
 
 Fase E, paso 2 (`docs/PLAN-LENGUAJE-NATURAL.md`): probar `traducir` contra Gemini de verdad con ~50 frases de Franco.
+
+- **17/12/2026 (Fase E, paso 4):** `INSTRUCCIONES_TRADUCCION` suma reglas de agenda (nunca inventar una hora; si solo cuenta algo, preguntar si lo agenda; algo que hay que hacer sin monto es una `tarea:`), de balances (siempre con la palabra *balances*; «todos» = `todas`) y de saldos (`efectivo 98000`, nunca `fima efectivo N`). El código las vuelve a exigir (`lenguaje._corregida`): el prompt solo baja la frecuencia del error.

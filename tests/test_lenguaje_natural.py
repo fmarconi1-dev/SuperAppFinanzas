@@ -524,6 +524,17 @@ def test_el_dia_de_la_semana_lo_calcula_el_codigo():
     ("tarea: Llamar al contador", "recordame llamar al contador", "tarea: Llamar al contador"),
     # Corregir la fecha de lo cargado.
     ("#505 fecha 12/12", "poné el sueldo del lunes", "#505 fecha 14/12/2026"),
+    # Fly 17/12: Gemini le puso «ayer» a un gasto sin fecha. Sin un porqué en el mensaje, es de hoy.
+    ("ayer 2000, Impuestos", "me cobraron 2 lucas de comisión en el banco", "2000, Impuestos"),
+    ("10/12, 5000, super", "super 5000", "5000, super"),
+    ("ayer 5000, compras", "ayer gasté 5 lucas en el chino", "ayer 5000, compras"),
+    ("ayer 5000, compras", "gasté 5 lucas anoche en el chino", "ayer 5000, compras"),
+    ("12/12, 60000, auto", "pagué el seguro 60 mil el 12", "12/12, 60000, auto"),         # «el 12»
+    ("10/12, 5000, super", "super 5000 hace unos días", "10/12, 5000, super"),
+    ("10/12, 5000, super", "super 5000 la semana pasada", "10/12, 5000, super"),
+    ("1/12, 5000, super", "super 5000 de diciembre", "1/12, 5000, super"),
+    ("5000, super", "super 5000", "5000, super"),
+    ("ayer 5000, compras\n3000, nafta", "super 5000 y nafta 3000", "5000, compras\n3000, nafta"),
     # Lo que no lleva fecha no se toca.
     ("deshacer", "anulá lo del lunes", "deshacer"),
     ("agenda", "qué tengo el viernes", "agenda"),
@@ -560,6 +571,75 @@ def test_un_evento_en_otro_dia_que_el_pedido_se_agenda_el_dia_pedido(db):
     assert r.resultado == "pendiente" and f"evento: {viernes.isoformat()}, 15:00, Dentista" in r.texto
     _pa(db, "sí", falsa)
     assert falsa.llamados[0][1]["fecha"] == viernes.isoformat()
+
+
+# ---------------------------------------------------------------- pruebas del paso 4 en Fly (17/12)
+
+@pytest.mark.parametrize("orden,mensaje,esperado", [
+    # «mostrame todos los balances» → la lista de balances de «todas», no la de la semana.
+    ("balances", "mostrame todos los balances", "balances todas"),
+    ("balances", "qué balances hay esta semana?", "balances"),
+    ("balances todas", "mostrame todos los balances", "balances todas"),
+    ("balances todas", "qué balances hay esta semana?", "balances"),     # Fly 17/12: empujado por el prompt
+    ("balances todos", "dame el resto de los balances", "balances todos"),
+    # «el 1, el 3 y el 7» sin la palabra balances: el bot no sabe a qué lista se refiere.
+    ("1 3 7", "de los balances quiero el 1, el 3 y el 7", "balances 1 3 7"),
+    ("1, 3, 7", "de los balances quiero el 1, el 3 y el 7", "balances 1 3 7"),
+    ("todas", "dame todas las de balances", "balances todas"),
+    ("balances 1 3 7", "de los balances quiero el 1, el 3 y el 7", "balances 1 3 7"),
+    ("1 3 7", "el 1 el 3 y el 7", "1 3 7"),                       # sin hablar de balances, no se toca
+    # «en efectivo me quedan 98 lucas»: el fima sobra.
+    ("fima efectivo 98000", "en efectivo me quedan 98 lucas", "efectivo 98000"),
+    ("fima 512300 efectivo 98000", "tengo 512.300 en el fima y 98 lucas en efectivo",
+     "fima 512300 efectivo 98000"),
+    ("fima 512300", "tengo 512.300 en el fima", "fima 512300"),
+    # Un evento solo lleva las horas que el mensaje dijo.
+    ("evento: viernes, 15:00-16:00, Dentista", "el viernes tengo dentista", None),
+    ("evento: viernes, 15:00, 16:00, Dentista", "agendame dentista el viernes a las 15",
+     "evento: 2026-12-18, 15:00, Dentista"),                      # la de fin era inventada: se saca
+    ("evento: viernes, 16:00, Dentista", "agendame dentista el viernes a las 15", None),   # otra hora
+    ("evento: mañana, 10:00, 11:00, Reunión", "anotá una reunión mañana de 10 a 11",
+     "evento: mañana, 10:00, 11:00, Reunión"),
+    ("evento: hoy, 18:30, Gimnasio", "poneme un evento hoy a las 18:30 gimnasio",
+     "evento: hoy, 18:30, Gimnasio"),
+    ("evento: hoy, 15:00, Misa", "hoy a las 3 de la tarde misa", "evento: hoy, 15:00, Misa"),
+    ("evento: hoy, 15:00, Misa", "hoy a las tres misa", "evento: hoy, 15:00, Misa"),
+    ("evento: hoy, 12:00, Almuerzo", "hoy al mediodía almuerzo", "evento: hoy, 12:00, Almuerzo"),
+    ("evento: 20/12, 21:00, Cena", "el 20/12 cena", None),         # el 20/12 no es una hora
+    ("evento: viernes, Dentista", "el viernes dentista", "evento: viernes, Dentista"),   # todo el día
+    # «el sábado a las 21» salió 17/10/2026 (ya pasada) y el bot la descartaba.
+    ("evento: 17/10/2026, 21:00, Cena en lo de Ana", "el sábado a las 21 cena en lo de Ana",
+     "evento: 2026-12-19, 21:00, Cena en lo de Ana"),
+    # Una fecha leída como cuenta: «25/12, Pagar seguro» es un gasto de $2,08.
+    ("25/12, Pagar seguro", "tengo que pagar el seguro antes del 30/12", None),
+    ("12000/3, super", "pagué 12.000 en 3 cuotas en el super", "12000/3, super"),   # una cuenta de verdad
+    ("12/3, 500, super", "ayer 12/3 super 500", "12/3, 500, super"),              # fecha seguida de monto
+])
+def test_correcciones_de_codigo_a_lo_que_traduce_gemini(orden, mensaje, esperado):
+    from places.finanzas.core.lenguaje import _corregida
+
+    assert _corregida(orden, mensaje, JUEVES) == esperado
+
+
+def test_todos_los_balances_corre_sin_pedir_el_si_porque_solo_lee(db):
+    from tests.test_agenda_whatsapp import AgendaFalsa
+
+    r = _pa(db, "mostrame todos los balances", AgendaFalsa(), _orden("balances"))
+    assert "Entendí: *balances todas*" in r.texto or "Entendí:\nbalances todas" in r.texto
+
+
+def test_una_pregunta_de_hecho_no_agenda_un_evento_con_hora_inventada(db):
+    from tests.test_agenda_whatsapp import AgendaFalsa
+
+    falsa = AgendaFalsa()
+    r = _pa(db, "el viernes tengo dentista", falsa, _orden("evento: viernes, 15:00-16:00, Dentista"))
+    assert r.resultado == "rechazado" and "Entendí" not in r.texto
+    assert falsa.llamados == [] and _pa(db, "sí", falsa).resultado != "agendado"
+
+
+def test_un_efectivo_con_fima_de_mas_arma_la_propuesta_de_saldos(db):
+    r = _p(db, "en efectivo me quedan 98 lucas", _orden("fima efectivo 98000"))
+    assert r.resultado == "pendiente" and "efectivo 98000" in r.texto and "fima efectivo" not in r.texto
 
 
 # ---------------------------------------------------------------- clasificar

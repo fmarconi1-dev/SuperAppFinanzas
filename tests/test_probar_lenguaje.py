@@ -185,7 +185,8 @@ def test_la_agenda_se_califica_por_cuando_y_no_por_el_titulo():
     assert _notas([caso], {q: O("evento: viernes, 15:00, Turno con el dentista")}) == ["DUDOSA"]
     # Otro día de la semana: el mensaje dice «viernes», así que el código lo corrige (17/12).
     assert _notas([caso], {q: O("evento: sábado, 15:00, Dentista")}) == ["BIEN"]
-    assert _notas([caso], {q: O("evento: viernes, 16:00, Dentista")}) == ["MAL"]        # otra hora
+    # Otra hora que la dicha: el código la descarta (no agenda nada), así que no es MAL (17/12).
+    assert _notas([caso], {q: O("evento: viernes, 16:00, Dentista")}) == ["DUDOSA"]
     assert _notas([caso], {q: O("tarea: viernes, Dentista")}) == ["MAL"]                # otra cosa
     assert _notas([caso], {q: O("evento: viernes, 17:00, 16:00, Dentista")}) == ["DUDOSA"]  # el bot no la lee
     # Sin un día de la semana en el mensaje, el código no puede corregir la fecha: MAL.
@@ -251,3 +252,28 @@ def test_el_lunes_que_calculo_mal_gemini_sale_bien_porque_lo_corrige_el_codigo()
     assert _notas([caso], {caso.mensaje: O(f"{mal:%d/%m}, 60000, auto")}) == ["BIEN"]
     assert _notas([caso], {caso.mensaje: O(f"{lunes:%d/%m}, 60000, auto")}) == ["BIEN"]
     assert _notas([caso], {caso.mensaje: O("60000, auto")}) == ["BIEN"]       # se le pasó el día
+
+
+def test_se_puede_cortar_la_prueba_en_tandas():
+    """Fly apaga la máquina a los ~5 minutos sin visitas y se lleva una corrida larga (17/12)."""
+    todos = pl.CASOS
+    assert pl._tanda(todos, []) == todos
+    assert pl._tanda(todos, ["--desde", "1", "--hasta", "35"]) == todos[:35]
+    assert pl._tanda(todos, ["--desde", "36", "--hasta", "69"]) == todos[35:]
+    assert pl._tanda(todos, ["--hasta", "3"]) == todos[:3]
+    assert pl._tanda(todos, ["--desde", "69"]) == todos[68:]
+    assert pl._tanda(todos, ["--desde", "x"]) == todos                 # un valor roto no corta nada
+    # Las dos tandas juntas son la prueba entera, sin repetir ni saltear frases.
+    assert pl._tanda(todos, ["--hasta", "35"]) + pl._tanda(todos, ["--desde", "36"]) == todos
+
+
+def test_el_script_completo_corre_sin_caerse_ni_crecer():
+    """Las 69 frases pasan enteras con un traductor mudo: el corte del 17/12 fue de Fly, no del script."""
+    from core.api.gemini import Traduccion
+
+    class Mudo:
+        def traducir(self, mensaje, contexto):
+            return Traduccion("no_entiendo", texto="x")
+
+    r = pl.correr(Mudo(), pl.CASOS, pausa=0, salida=lambda s: None)
+    assert len(r) == len(pl.CASOS) and not [x for x in r if x.nota in ("MAL", "FALLA")]

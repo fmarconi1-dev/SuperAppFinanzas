@@ -20,7 +20,17 @@ Necesita `GEMINI_API_KEY`. En la PC (PowerShell) o dentro de Fly:
     fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_lenguaje.py"
 
 Va despacio a propósito (15 pedidos por minuto en el plan gratis, verificado
-en AI Studio el 4/11/2026): unos 4 minutos.
+en AI Studio el 4/11/2026): unos 4 minutos las frases viejas, unos 7 las 69.
+
+**En Fly, una corrida larga la corta Fly** (17/12/2026: «ssh shell: wait: remote command
+exited without exit status or exit signal»): `fly.toml` tiene `auto_stop_machines = true` y
+una sesión SSH no cuenta como tráfico, así que a los ~5 minutos sin visitas la máquina se
+apaga sola (el log dice `reboot: Restarting system`). El script no se cae. Dos formas de
+evitarlo: mientras corre, pedirle a la app un `/_stcore/health` cada 30 segundos desde
+la PC, o cortar la prueba en tandas con `--desde N --hasta M` (de 1 a 69):
+
+    fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_lenguaje.py --desde 1 --hasta 35"
+    fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_lenguaje.py --desde 36 --hasta 69"
 """
 
 from __future__ import annotations
@@ -526,6 +536,19 @@ def correr(traductor: Any, casos: list[Caso] = CASOS, *, pausa: float = 4.5,
     return resultados
 
 
+def _tanda(casos: list[Caso], argumentos: list[str]) -> list[Caso]:
+    """`--desde N --hasta M` (1 = la primera frase): una parte de las frases, para
+    cortar una corrida larga en tandas. Sin opciones, todas."""
+    def numero(opcion: str, por_defecto: int) -> int:
+        if opcion in argumentos:
+            i = argumentos.index(opcion)
+            if i + 1 < len(argumentos) and argumentos[i + 1].isdigit():
+                return int(argumentos[i + 1])
+        return por_defecto
+    desde, hasta = numero("--desde", 1), numero("--hasta", len(casos))
+    return casos[max(desde, 1) - 1:hasta]
+
+
 def main() -> int:
     from core.api.gemini import ClienteGemini, GeminiNoDisponible
 
@@ -541,7 +564,10 @@ def main() -> int:
         return 2
     print(f"Gemini contesta (modelo {cliente.modelo}): {prueba}\n")
     time.sleep(4.5)
-    resultados = correr(cliente, CASOS_PASO4 if "--paso4" in sys.argv[1:] else CASOS)
+    casos = CASOS_PASO4 if "--paso4" in sys.argv[1:] else CASOS
+    casos = _tanda(casos, sys.argv[1:])
+    # `flush`: por SSH la salida va por un pipe y, sin vaciarla, un corte se lleva las últimas líneas.
+    resultados = correr(cliente, casos, salida=lambda linea: print(linea, flush=True))
     return 1 if any(r.nota in ("MAL", "FALLA") for r in resultados) else 0
 
 

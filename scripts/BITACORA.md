@@ -1,6 +1,6 @@
 # scripts/
 
-<!-- huella: ed465bcc7e93 -->
+<!-- huella: 7529a69f4b49 -->
 
 Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa.
 
@@ -44,3 +44,5 @@ Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación
 —
 
 - `probar_lenguaje.py` (17/12/2026, paso 4 parte 1): 19 frases nuevas de agenda, saldos, balances y `deshacer`; `--paso4` corre solo esas; los eventos y tareas se califican por día y hora (`_nota_de_agenda`).
+
+- `probar_lenguaje.py` (17/12/2026): `--desde N --hasta M` corta la prueba en tandas y la salida va con `flush`. **El corte de «ssh shell: wait: remote command exited…» lo causó Fly** (`auto_stop_machines`: apaga la máquina a los ~5 min sin visitas aunque corra un comando), no el script: ver `docs/RUNBOOK.md`.

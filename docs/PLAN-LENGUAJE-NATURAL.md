@@ -55,7 +55,7 @@ Una fase a la vez: el alcance es "todo", pero sale en pasos, cada uno desplegabl
 ### Parte 1 — agenda, saldos, balances y `deshacer` 🟡 (17/12/2026: en código y tests, sin probar en Fly)
 
 > Casi no pidió código: `clasificar` ya validaba `evento:`, `tarea:`, `balances`, `fima` y `deshacer`, y la gramática que ve Gemini (`ayuda`) ya las describe. Lo hecho: 19 frases nuevas en `scripts/probar_lenguaje.py` (`--paso4` corre solo esas), un comparador de agenda que califica por **cuándo** (día y horas; el título distinto es DUDOSA, el día o la hora equivocados son MAL), tests de `clasificar` para cada forma de esas órdenes, y tests de punta a punta (evento y tarea no llegan a Google hasta el *sí*; `agenda` corre directo).
-> Falta: la corrida en Fly (cero MAL) y arreglar en código lo que salga MAL, como en los pasos 2 y 3.
+> **Corrida en Fly (17/12/2026, `--paso4`):** 12 BIEN · 5 DUDOSA · 2 MAL, y en el set completo 1 MAL más («el lunes» → 12/12, ya arreglado). Arreglado en código (`lenguaje._corregida`: balances, horas inventadas, `fima efectivo`, día de la semana, fecha leída como cuenta, fecha inventada). **Con el código nuevo (montado en `/tmp` sin desplegar): 66 BIEN · 3 DUDOSA · 0 MAL de 69.** Falta desplegarlo.
 
 - `evento:`/`tarea:` en lenguaje natural («agendame dentista el viernes a las 15», «recordame llamar al contador»), `fima … efectivo …`, la lista de balances, `deshacer`.
 

@@ -19,6 +19,11 @@ Qué se hizo, cuándo y **por qué**, a nivel proyecto. Una entrada por sesión 
 
 ---
 
+## 2026-12-18 — Fase E, paso 4: correcciones en código tras la prueba en Fly (0 MAL de 69)
+
+- **Fly (set completo y `--paso4`, 66 BIEN · 3 DUDOSA · 0 MAL de 69 con el código nuevo):** `balances`, horas inventadas, `fima efectivo`, el sábado con fecha pasada, la fecha leída como cuenta y una fecha («ayer») inventada: todo en `lenguaje._corregida`, con tests.
+- **El corte del set completo fue de Fly, no del script:** `auto_stop_machines` apaga la máquina a los ~5 min sin visitas (log: `reboot: Restarting system`). `--desde/--hasta` y el keep-alive en `docs/RUNBOOK.md`.
+
 ## 2026-12-17 (noche) — Fase E, paso 4: decisiones y parte 1 (agenda, saldos, balances, deshacer)
 
 - **ADR-0012, ampliación del 17/12:** las preguntas libres (parte 2) se responden con una consulta cerrada que traduce Gemini y calcula el código (Gemini no redacta números), corren sin *sí* y cubren categoría, período y comparaciones. Franco pidió ir paso a paso: primero la parte 1.
