@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-18 01:35 UTC · 144 archivos · 32,270 LOC -->
+<!-- 2026-12-18 01:49 UTC · 144 archivos · 32,495 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-17 7842bab docs: ADR-0012, ampliaciÃ³n del 17/12 (paso 4 en dos partes; preguntas libres por consulta cerrada) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-17 92bdf15 feat: Fase E paso 4, parte 1 (agenda, saldos, balances y deshacer en lenguaje natural) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -153,8 +153,8 @@ Rama `main` — ultimo commit: 2026-12-17 7842bab docs: ADR-0012, ampliaciÃ³n 
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 50 | 11,619 | ok |
-| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,614 | ok |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 50 | 11,725 | ok |
+| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,733 | ok |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 2,196 | ok |
 | `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,076 | ok |
 | `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 7 | 2,052 | ok |
@@ -214,21 +214,21 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `places\finanzas\views/` → `core/` (11)
 - `places\finanzas\core/` → `core\api/` (8)
 - `scripts\perf/` → `core/` (8)
-- `./` → `core/` (5)
 - `./` → `core\api/` (5)
-- `scripts/` → `core/` (5)
+- `./` → `core/` (5)
+- `scripts/` → `places\finanzas\core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (87 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (54 commits)
-- `ESTADO.md` + `MAPA.md` (54 commits)
+- `.mapa/mapa.json` + `MAPA.md` (88 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (55 commits)
+- `ESTADO.md` + `MAPA.md` (55 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)
-- `BITACORA.md` + `ESTADO.md` (33 commits)
-- `.mapa/mapa.json` + `tests/BITACORA.md` (26 commits)
-- `MAPA.md` + `tests/BITACORA.md` (26 commits)
+- `BITACORA.md` + `ESTADO.md` (34 commits)
+- `.mapa/mapa.json` + `tests/BITACORA.md` (27 commits)
+- `MAPA.md` + `tests/BITACORA.md` (27 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
 - `BITACORA.md` + `EN-HUMANO.md` (25 commits)
 - `ESTADO.md` + `ROADMAP.md` (24 commits)

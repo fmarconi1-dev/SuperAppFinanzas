@@ -32,6 +32,8 @@ from places.finanzas.core.comandos import (
     EntradaInvalida,
     Respuesta,
     _RE_COMANDO_AGENDA,
+    _RE_FECHA_INICIO,
+    _RE_MONTO_INICIO,
     _borrar_pendiente,
     _cantidad,
     _leer_respuesta_lote,
@@ -39,6 +41,7 @@ from places.finanzas.core.comandos import (
     guardar_estado,
     orden_de,
     normalizar,
+    parsear_fecha,
     parsear_gasto,
 )
 from places.finanzas.core.transactions import all_motivos
@@ -84,6 +87,118 @@ def _sin_ok_no_pedido(orden: str, texto: str, cantidad: int) -> Optional[str]:
     if not r.correcciones:
         return None
     return ", ".join(orden_de(n, que) for n, que in r.correcciones)
+
+
+# -- Los días de la semana los resuelve el código, no Gemini (Fly, 17/12/2026: «pagué el
+# seguro del auto 60 mil el lunes» → 12/12, un sábado; hoy era jueves 17 y «el lunes» es
+# el 14). El modelo calcula mal las fechas, así que si el mensaje nombra un día de la
+# semana, la fecha de la orden tiene que ser **esa**: si no, se corrige o se descarta.
+
+_NUM_DIA = {"lunes": 0, "martes": 1, "miercoles": 2, "jueves": 3, "viernes": 4,
+            "sabado": 5, "domingo": 6}
+_RE_DIA = re.compile(r"\b(" + "|".join(_NUM_DIA) + r")\b")
+_RE_FECHA_EN_MENSAJE = re.compile(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b")
+_RE_HACIA_ADELANTE = re.compile(r"\b(proximo|que viene|siguiente)\b")
+
+
+def fecha_del_dia(dia: int, hoy: date, *, futuro: bool) -> date:
+    """El `dia` (0 = lunes) más cercano: el último que pasó (un gasto) o el próximo, hoy
+    incluido (un evento). Un gasto «del jueves» dicho un jueves es el de la semana pasada."""
+    if futuro:
+        return hoy + timedelta(days=(dia - hoy.weekday()) % 7)
+    return hoy - timedelta(days=(hoy.weekday() - dia) % 7 or 7)
+
+
+def _fechas_que_dijo(mensaje: str, hoy: date) -> set[date]:
+    """Las fechas que el mensaje nombra sin ambigüedad: hoy, ayer, mañana, DD/MM…"""
+    t = normalizar(mensaje)
+    fechas: set[date] = set()
+    for palabra, dias in (("hoy", 0), ("ayer", -1), ("anteayer", -2), ("antes de ayer", -2),
+                          ("antier", -2), ("manana", 1), ("pasado manana", 2)):
+        if re.search(rf"\b{palabra}\b", t):
+            fechas.add(hoy + timedelta(days=dias))
+    for crudo in _RE_FECHA_EN_MENSAJE.findall(t):
+        # Un gasto mira para atrás (`parsear_fecha`, rechaza el futuro) y la agenda para
+        # adelante (`parsear_fecha_agenda`, pasa al año que viene): vale cualquiera.
+        for leer, falla in ((parsear_fecha, EntradaInvalida), (ag.parsear_fecha_agenda, ag.AgendaInvalida)):
+            try:
+                if (f := leer(crudo, hoy)) is not None:
+                    fechas.add(f)
+            except falla:
+                pass
+    return fechas
+
+
+def _fecha_del_mensaje(mensaje: str, fecha: Optional[date], hoy: date, *,
+                       futuro: bool) -> tuple[bool, Optional[date]]:
+    """(hace falta cambiarla, la fecha que corresponde) para una `fecha` de la orden.
+
+    Sin día de la semana en el mensaje, no hay nada que controlar (la fecha va como está).
+    Con uno solo, la fecha tiene que ser ese día o una que el mensaje diga; si no, es esa.
+    Con varios y una fecha que no se explica, no se sabe cuál es: (True, None) = descartar.
+    """
+    t = normalizar(mensaje)
+    dias = sorted({_NUM_DIA[d] for d in _RE_DIA.findall(t)})
+    if not dias or _RE_HACIA_ADELANTE.search(t):
+        return False, fecha
+    esperadas = {fecha_del_dia(d, hoy, futuro=futuro) for d in dias}
+    if fecha in esperadas or fecha in _fechas_que_dijo(mensaje, hoy):
+        return False, fecha
+    return True, (next(iter(esperadas)) if len(dias) == 1 else None)
+
+
+def _con_dias_de_la_semana(orden: str, mensaje: str, hoy: date) -> Optional[str]:
+    """La orden con las fechas de los días de la semana que el mensaje nombra resueltas
+    por el código. None si no se puede saber cuál es (varios días y una fecha dudosa)."""
+    salida = []
+    for renglon in orden.splitlines():
+        nuevo = _renglon_con_dia(renglon, mensaje, hoy)
+        if nuevo is None:
+            return None
+        salida.append(nuevo)
+    return "\n".join(salida)
+
+
+def _renglon_con_dia(renglon: str, mensaje: str, hoy: date) -> Optional[str]:
+    if m := _RE_COMANDO_AGENDA.match(renglon):                    # evento: / tarea:
+        comando, cuerpo = m.group(1).lower(), m.group(2)
+        partes = [p for p in ag._RE_SEPARADOR.split(cuerpo.strip()) if p]
+        try:
+            fecha = (ag.parsear_evento if comando == "evento" else ag.parsear_tarea)(cuerpo, hoy)
+        except ag.AgendaInvalida:
+            return renglon                                        # `clasificar` la descarta
+        f = date.fromisoformat(fecha["fecha"]) if fecha["fecha"] else None
+        cambiar, nueva = _fecha_del_mensaje(mensaje, f, hoy, futuro=True)
+        if not cambiar:
+            return renglon
+        if nueva is None:
+            return None
+        resto = partes[1:] if f is not None else partes           # una tarea puede no traer fecha
+        return f"{comando}: " + ", ".join([nueva.isoformat(), *resto])
+    if m := re.match(r"^(\s*#\d+\s+fecha\s+)(\S+)\s*$", renglon, re.IGNORECASE):   # #505 fecha …
+        try:
+            f = parsear_fecha(m.group(2), hoy)
+        except EntradaInvalida:
+            return renglon
+        cambiar, nueva = _fecha_del_mensaje(mensaje, f, hoy, futuro=False)
+        if not cambiar:
+            return renglon
+        return None if nueva is None else f"{m.group(1)}{nueva:%d/%m/%Y}"
+    if "," not in renglon:
+        return renglon
+    try:
+        g = parsear_gasto(renglon, hoy)
+    except EntradaInvalida:
+        return renglon
+    cambiar, nueva = _fecha_del_mensaje(mensaje, g.fecha, hoy, futuro=False)
+    if not cambiar:
+        return renglon
+    if nueva is None:
+        return None
+    resto = renglon.strip()
+    if (f := _RE_FECHA_INICIO.match(resto)) and _RE_MONTO_INICIO.match(resto[f.end():]):
+        resto = resto[f.end():]                                   # fuera la fecha de Gemini
+    return f"{nueva:%d/%m/%Y}, {resto}"
 
 
 # -- ¿Qué renglones nombró Franco? (segunda corrida en Fly, 4/11/2026: «el profe es
@@ -424,6 +539,10 @@ def entender(
     if orden is not None and lote:
         orden = _solo_lo_nombrado(orden, texto, _texto_de_propuesta(lote.propuesta, hoy),
                                   cantidad, all_motivos(conn, user_id=user_id))
+    # Las correcciones a la propuesta no llevan fecha («5 Haberes UCEMA, 6 compras» también
+    # se lee como un gasto): ahí no hay días de la semana que resolver.
+    if orden is not None and not (cantidad and _leer_respuesta_lote(orden, cantidad)):
+        orden = _con_dias_de_la_semana(orden, texto, hoy)
     if orden is None:
         return de_siempre()
     clase = clasificar(orden, hoy=hoy, cantidad=cantidad)

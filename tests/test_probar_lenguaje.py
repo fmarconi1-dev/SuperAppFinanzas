@@ -183,10 +183,14 @@ def test_la_agenda_se_califica_por_cuando_y_no_por_el_titulo():
     assert _notas([caso], {q: O("evento: viernes, 15:00, Dentista")}) == ["BIEN"]
     assert _notas([caso], {q: O("evento: viernes, 15, dentista")}) == ["BIEN"]          # 15 = 15:00
     assert _notas([caso], {q: O("evento: viernes, 15:00, Turno con el dentista")}) == ["DUDOSA"]
-    assert _notas([caso], {q: O("evento: sábado, 15:00, Dentista")}) == ["MAL"]         # otro día
+    # Otro día de la semana: el mensaje dice «viernes», así que el código lo corrige (17/12).
+    assert _notas([caso], {q: O("evento: sábado, 15:00, Dentista")}) == ["BIEN"]
     assert _notas([caso], {q: O("evento: viernes, 16:00, Dentista")}) == ["MAL"]        # otra hora
     assert _notas([caso], {q: O("tarea: viernes, Dentista")}) == ["MAL"]                # otra cosa
     assert _notas([caso], {q: O("evento: viernes, 17:00, 16:00, Dentista")}) == ["DUDOSA"]  # el bot no la lee
+    # Sin un día de la semana en el mensaje, el código no puede corregir la fecha: MAL.
+    cumple = pl.Caso("el 28/12 es el cumpleaños de mi vieja", orden_exacta="evento: 28/12, Cumpleaños")
+    assert _notas([cumple], {cumple.mensaje: O("evento: 29/12, Cumpleaños")}) == ["MAL"]
 
 
 def test_tareas_con_y_sin_fecha():
@@ -232,3 +236,18 @@ def test_paso4_corre_solo_sus_frases():
     assert 15 <= len(pl.CASOS_PASO4) < len(pl.CASOS)
     assert pl.CASOS_PASO4[0].mensaje.startswith("agendame dentista")
     assert pl.CASOS_PASO4 == pl.CASOS[-len(pl.CASOS_PASO4):]
+
+
+def test_el_lunes_que_calculo_mal_gemini_sale_bien_porque_lo_corrige_el_codigo():
+    """Fly, 17/12/2026: «el lunes» salió 12/12 (un sábado) y la prueba lo marcó MAL.
+    Hoy el código pone el lunes de verdad y la nota es BIEN."""
+    from datetime import datetime, timedelta
+
+    hoy = datetime.now(pl._zona()).date()
+    lunes = hoy - timedelta(days=hoy.weekday() or 7)
+    mal = lunes - timedelta(days=2)
+    caso = pl.Caso("pagué el seguro del auto 60 mil el lunes",
+                   gastos=[("lunes", 60000, {"Auto"}, False)])
+    assert _notas([caso], {caso.mensaje: O(f"{mal:%d/%m}, 60000, auto")}) == ["BIEN"]
+    assert _notas([caso], {caso.mensaje: O(f"{lunes:%d/%m}, 60000, auto")}) == ["BIEN"]
+    assert _notas([caso], {caso.mensaje: O("60000, auto")}) == ["BIEN"]       # se le pasó el día

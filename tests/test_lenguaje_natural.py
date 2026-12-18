@@ -475,6 +475,93 @@ def test_un_deshacer_traducido_pide_el_si(db):
     assert _p(db, "no").resultado == "rechazado" and len(_txns(db)) == 1
 
 
+# ---------------------------------------------------------------- días de la semana
+
+JUEVES = date(2026, 12, 17)        # la fecha de la prueba en Fly del 17/12/2026
+
+
+def test_el_dia_de_la_semana_lo_calcula_el_codigo():
+    from places.finanzas.core.lenguaje import fecha_del_dia
+
+    # Un gasto mira para atrás: el último lunes, el último jueves (nunca hoy).
+    assert fecha_del_dia(0, JUEVES, futuro=False) == date(2026, 12, 14)
+    assert fecha_del_dia(5, JUEVES, futuro=False) == date(2026, 12, 12)
+    assert fecha_del_dia(3, JUEVES, futuro=False) == date(2026, 12, 10)
+    # Un evento mira para adelante, hoy incluido.
+    assert fecha_del_dia(4, JUEVES, futuro=True) == date(2026, 12, 18)
+    assert fecha_del_dia(3, JUEVES, futuro=True) == JUEVES
+    assert fecha_del_dia(0, JUEVES, futuro=True) == date(2026, 12, 21)
+
+
+@pytest.mark.parametrize("orden,mensaje,esperado", [
+    # El caso de Fly (17/12): «el lunes» salió 12/12, que es sábado.
+    ("12/12, 60000, auto", "pagué el seguro del auto 60 mil el lunes", "14/12/2026, 60000, auto"),
+    ("60000, auto", "pagué el seguro del auto 60 mil el lunes", "14/12/2026, 60000, auto"),   # se le pasó el día
+    ("ayer 60000, auto", "pagué el seguro del auto 60 mil el lunes", "14/12/2026, 60000, auto"),
+    ("+404625, haberes ucema", "cobré el sueldo el viernes", "11/12/2026, +404625, haberes ucema"),
+    ("14/12, 60000, auto", "pagué el seguro del auto 60 mil el lunes", "14/12, 60000, auto"),  # bien: no se toca
+    ("12/12, 60000, auto", "pagué el seguro 60 mil el lunes pasado", "14/12/2026, 60000, auto"),
+    # Lo que el mensaje dice explícito gana al día de la semana.
+    ("ayer 60000, auto", "ayer pagué el seguro 60 mil, el lunes era feriado", "ayer 60000, auto"),
+    ("12/12, 60000, auto", "el seguro 60 mil, el 12/12 y no el lunes", "12/12, 60000, auto"),
+    # Sin día de la semana, o hacia adelante, no hay nada que controlar.
+    ("12/12, 60000, auto", "pagué el seguro 60 mil el 12", "12/12, 60000, auto"),
+    ("12/12, 60000, auto", "pagué el seguro 60 mil el lunes que viene", "12/12, 60000, auto"),
+    # Un día con una fecha que no se explica y varios días nombrados: no se sabe → se descarta.
+    ("10/12, 5000, super\n11/12, 3000, nafta", "super 5000 el lunes y nafta 3000 el martes", None),
+    ("14/12, 5000, super\n15/12, 3000, nafta", "super 5000 el lunes y nafta 3000 el martes",
+     "14/12, 5000, super\n15/12, 3000, nafta"),
+    # Agenda: «el viernes» es el próximo viernes (18/12), hoy incluido.
+    ("evento: 25/12, 15:00, Dentista", "agendame dentista el viernes a las 15",
+     "evento: 2026-12-18, 15:00, Dentista"),
+    ("evento: viernes, 15:00, Dentista", "agendame dentista el viernes a las 15",
+     "evento: viernes, 15:00, Dentista"),
+    ("evento: 18/12, 15:00, Dentista", "agendame dentista el viernes a las 15",
+     "evento: 18/12, 15:00, Dentista"),
+    ("tarea: Llamar al contador", "recordame llamar al contador el viernes",
+     "tarea: 2026-12-18, Llamar al contador"),
+    ("tarea: 30/12, Pagar seguro", "pagar el seguro antes del 30/12, el miércoles", "tarea: 30/12, Pagar seguro"),
+    ("tarea: Llamar al contador", "recordame llamar al contador", "tarea: Llamar al contador"),
+    # Corregir la fecha de lo cargado.
+    ("#505 fecha 12/12", "poné el sueldo del lunes", "#505 fecha 14/12/2026"),
+    # Lo que no lleva fecha no se toca.
+    ("deshacer", "anulá lo del lunes", "deshacer"),
+    ("agenda", "qué tengo el viernes", "agenda"),
+])
+def test_los_dias_de_la_semana_los_resuelve_el_codigo(orden, mensaje, esperado):
+    from places.finanzas.core.lenguaje import _con_dias_de_la_semana
+
+    assert _con_dias_de_la_semana(orden, mensaje, JUEVES) == esperado
+
+
+def test_el_dia_que_calculo_mal_gemini_se_corrige_antes_del_si(db):
+    """De punta a punta: Gemini devuelve una fecha que no es el lunes; el Secretario
+    le muestra a Franco el lunes de verdad y es ese el que se carga con el *sí*."""
+    from places.finanzas.core.lenguaje import fecha_del_dia
+
+    lunes = fecha_del_dia(0, HOY, futuro=False)
+    mal = lunes - timedelta(days=2)
+    t = _orden(f"{mal:%d/%m}, 60000, compras")
+    r = _p(db, "pagué el seguro 60 mil el lunes", t)
+    assert r.resultado == "pendiente" and f"{lunes:%d/%m/%Y}, 60000, compras" in r.texto
+    assert _txns(db) == []
+    assert _p(db, "sí").resultado == "cargado"
+    assert [(x["fecha"], x["pasivos"]) for x in _txns(db)] == [(lunes.isoformat(), 60000.0)]
+
+
+def test_un_evento_en_otro_dia_que_el_pedido_se_agenda_el_dia_pedido(db):
+    from tests.test_agenda_whatsapp import AgendaFalsa
+    from places.finanzas.core.lenguaje import fecha_del_dia
+
+    viernes = fecha_del_dia(4, HOY, futuro=True)
+    falsa = AgendaFalsa()
+    r = _pa(db, "agendame dentista el viernes a las 15", falsa,
+            _orden(f"evento: {viernes + timedelta(days=3):%d/%m}, 15:00, Dentista"))
+    assert r.resultado == "pendiente" and f"evento: {viernes.isoformat()}, 15:00, Dentista" in r.texto
+    _pa(db, "sí", falsa)
+    assert falsa.llamados[0][1]["fecha"] == viernes.isoformat()
+
+
 # ---------------------------------------------------------------- clasificar
 
 @pytest.mark.parametrize("orden,cantidad,esperado", [

@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: fde74c294a07 -->
+<!-- huella: 644f6669e814 -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
@@ -119,3 +119,5 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 —
 
 - `transactions.buscar_movimientos` escapa `%`, `_` y `\` (LIKE ESCAPE): se buscan como texto literal (17/12/2026).
+
+- ⚠️ **Los días de la semana los resuelve el código, no Gemini** (Fly, 17/12/2026): «pagué el seguro del auto 60 mil el lunes» → `12/12` (un sábado; el lunes era el 14). `lenguaje._con_dias_de_la_semana` corre antes de `clasificar`: si el mensaje nombra un día de la semana y la fecha de la orden (gasto, `evento:`/`tarea:` o `#N fecha`) no es ese día ni una fecha que el mensaje diga (hoy, ayer, DD/MM…), la reemplaza por la que corresponde (`fecha_del_dia`: un gasto mira para atrás —nunca hoy—; un evento, para adelante, hoy incluido). Con varios días y una fecha dudosa, descarta. «Próximo / que viene» no se toca. Las correcciones a una propuesta (`4 auto`) se saltean.

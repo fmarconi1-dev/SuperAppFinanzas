@@ -184,3 +184,8 @@
 - **Por qué:** pedido de Franco (lista de 20 puntos en cuatro prioridades).
 - **Estado:** en `main`, commit `02265cf`; sin desplegar. Suite 1225 passed.
 
+## 2026-12-17 (noche) — Los días de la semana, en código
+
+- **Qué pasó:** `probar_lenguaje.py` en Fly dio 49 BIEN · 1 MAL: «el lunes» salió 12/12 (sábado) y era el 14/12. Gemini calcula mal las fechas.
+- **Arreglo:** `lenguaje.fecha_del_dia` y `_con_dias_de_la_semana`: el código resuelve (o corrige) la fecha de gastos, eventos, tareas y `#N fecha` cuando el mensaje nombra un día de la semana; lo explícito del mensaje (hoy, ayer, DD/MM) gana. La orden corregida es la que Franco ve en «Entendí:» antes del *sí*.
+- **Estado:** ✅ en código y tests; falta volver a correr la prueba en Fly con el deploy.
