@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: eaca79502913 -->
+<!-- huella: 39ebbee8cc14 -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 
@@ -76,3 +76,5 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 ## Proximo paso
 
 —
+
+- `test_mejoras_diciembre.py`: tests del LIKE escapado, `fmt_pct` en core, el import de Inicio y el grupo de TOTAL GASTOS (17/12/2026).

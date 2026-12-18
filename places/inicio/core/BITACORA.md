@@ -1,6 +1,6 @@
 # places/inicio/core/
 
-<!-- huella: 1de71fc45be2 -->
+<!-- huella: 70e8b3044e32 -->
 
 Resumen: La lógica del Inicio, **pura y sin Streamlit**: los números del mes y el saldo (`resumen.py`) y la semana y las tareas de Google, listas para mostrar (`semana.py`). La pantalla está en `../home.py`.
 
@@ -32,3 +32,5 @@ Resumen: La lógica del Inicio, **pura y sin Streamlit**: los números del mes y
 ## Proximo paso
 
 —
+
+- `resumen.py` importa `fmt_pct` de `core.formato`, ya no de helpers de Finanzas (17/12/2026).

@@ -1,6 +1,6 @@
 # places/finanzas/views/
 
-<!-- huella: 4d2d7f99e349 -->
+<!-- huella: 9f5c89e3cb7a -->
 
 Resumen: Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`.
 
@@ -40,3 +40,5 @@ Resumen: Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica
 ## Proximo paso
 
 —
+
+- Mensual: la fila TOTAL GASTOS usa `sem.GRUPO_TOTAL_GASTOS` en vez de un `"Gasto Fijo"` suelto (17/12/2026).

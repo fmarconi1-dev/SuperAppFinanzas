@@ -1,6 +1,6 @@
 # places/finanzas/helpers/
 
-<!-- huella: 15a8f6e6ed72 -->
+<!-- huella: bb4cd1e31a84 -->
 
 Resumen: Utilidades de las vistas: formateo es-AR de montos, inyección de HTML y el tour guiado de bienvenida.
 
@@ -25,3 +25,5 @@ Resumen: Utilidades de las vistas: formateo es-AR de montos, inyección de HTML 
 ## Proximo paso
 
 —
+
+- `fmt_pct`/`_es_ar` viven ahora en `core/formato.py` y `_format.py` los re-exporta; `_semaforo.GRUPO_TOTAL_GASTOS` nombra el grupo de la fila TOTAL GASTOS (17/12/2026).

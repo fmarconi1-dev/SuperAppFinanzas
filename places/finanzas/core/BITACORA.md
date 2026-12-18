@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: 0feff039fe5d -->
+<!-- huella: fde74c294a07 -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
@@ -117,3 +117,5 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 ## Proximo paso
 
 —
+
+- `transactions.buscar_movimientos` escapa `%`, `_` y `\` (LIKE ESCAPE): se buscan como texto literal (17/12/2026).
