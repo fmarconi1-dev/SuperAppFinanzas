@@ -17,6 +17,7 @@ Necesita `GEMINI_API_KEY`. En la PC (PowerShell) o dentro de Fly:
 
     .venv\\Scripts\\python.exe scripts\\probar_lenguaje.py            (todas las frases)
     .venv\\Scripts\\python.exe scripts\\probar_lenguaje.py --paso4    (solo agenda, saldos, balances, deshacer)
+    .venv\\Scripts\\python.exe scripts\\probar_lenguaje.py --paso4b   (las 28 preguntas libres, aparte)
     fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_lenguaje.py"
 
 Va despacio a propósito (15 pedidos por minuto en el plan gratis, verificado
@@ -31,6 +32,9 @@ la PC, o cortar la prueba en tandas con `--desde N --hasta M` (de 1 a 69):
 
     fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_lenguaje.py --desde 1 --hasta 35"
     fly ssh console -a superapp-finanzas -C "python /app/scripts/probar_lenguaje.py --desde 36 --hasta 69"
+
+Las preguntas libres (paso 4, parte 2) van aparte, con `--paso4b` (28 frases, ~2 minutos),
+y se pueden cortar igual: `--paso4b --desde 1 --hasta 14` y `--paso4b --desde 15 --hasta 28`.
 """
 
 from __future__ import annotations
@@ -85,12 +89,20 @@ class Caso:
     correcciones: dict = field(default_factory=dict)
     ok: Optional[bool] = None          # si la orden tiene que aceptar la propuesta
     cancelar: bool = False
-    consulta: Optional[str] = None     # "resumen", "agenda"
+    consulta: Optional[str] = None     # "resumen", "agenda" ("saldo|resumen": cualquiera)
     orden_exacta: Optional[str] = None  # deshacer, evento:, fima…: se compara normalizada
     #: Tiene que repreguntar o no hacer nada (falta un dato, no es para el bot).
     no_escribe: bool = False
     #: Lo puede resolver el parser solo, sin Gemini (también vale).
     parser: bool = False
+    #: Pregunta libre (paso 4, parte 2): la consulta cerrada esperada, con los campos de
+    #: `consultas` (medida, agregacion, categorias, grupo, texto, periodo, comparar,
+    #: desglose). `periodo` puede ser una función de hoy (un rango con fechas).
+    pregunta: Optional[dict] = None
+    #: No tiene que contestar ninguna cifra (una pregunta ambigua, una proyección).
+    sin_cifra: bool = False
+    #: En modo Gemini, con esta charla ya hablada (para «¿y en noviembre?»).
+    charla: list = field(default_factory=list)
 
 
 def _lunes_pasado(hoy: date) -> date:
@@ -196,6 +208,84 @@ CASOS: list[Caso] = [
     Caso("cancelá el dentista del viernes", no_escribe=True),
 ]
 
+
+def _ultimo_mes(mes: int, hoy: date) -> date:
+    """«En octubre»: el último octubre que ya empezó (la misma regla que `consultas`)."""
+    return date(hoy.year if mes <= hoy.month else hoy.year - 1, mes, 1)
+
+
+def _del_1_al_15_de_noviembre(hoy: date) -> dict:
+    nov = _ultimo_mes(11, hoy)
+    return {"tipo": "rango", "desde": nov.isoformat(), "hasta": nov.replace(day=15).isoformat()}
+
+
+def _charla_de_octubre(hoy: date) -> list:
+    return [{"franco": "¿cuánto gasté en súper en octubre?",
+             "secretario": f"🤖 📊 Gasto en Compras · octubre {_ultimo_mes(10, hoy).year}\n"
+                           "$50.000 · 1 movimiento"}]
+
+
+#: Paso 4, parte 2 (ADR-0012 §8 y §9): preguntas libres. Se califica la **consulta
+#: validada** que el código contestaría (medida, agregación, filtro y fechas), no el texto.
+CASOS_PASO4B: list[Caso] = [
+    Caso("¿cuánto gasté en súper?", "consultas", pregunta={"medida": "gasto", "categorias": ["Compras"]}),
+    Caso("¿cuánto gasté en nafta este mes?", "consultas",
+         pregunta={"medida": "gasto", "categorias": ["Auto"], "periodo": {"tipo": "mes_actual"}}),
+    Caso("¿cuánto gasté el mes pasado?", "consultas",
+         pregunta={"medida": "gasto", "periodo": {"tipo": "mes_anterior"}}),
+    Caso("¿cuánto gasté en octubre?", "consultas",
+         pregunta={"medida": "gasto", "periodo": {"tipo": "mes", "mes": 10}}),
+    Caso("¿y en noviembre?", "consultas", charla=[_charla_de_octubre],
+         pregunta={"medida": "gasto", "categorias": ["Compras"], "periodo": {"tipo": "mes", "mes": 11}}),
+    Caso("¿gasté más este mes que el pasado?", "consultas",
+         pregunta={"medida": "gasto", "periodo": {"tipo": "mes_actual"},
+                   "comparar": {"con": "periodo_anterior"}}),
+    Caso("¿cuánto cobré este año?", "consultas",
+         pregunta={"medida": "ingreso", "periodo": {"tipo": "anio_actual"}}),
+    Caso("¿cuánto invertí en 2026?", "consultas",
+         pregunta={"medida": "inversion", "periodo": {"tipo": "anio", "anio": 2026}}),
+    Caso("¿en qué gasto más?", "consultas",
+         pregunta={"medida": "gasto", "desglose": {"por": "categoria"}}),
+    Caso("top 3 de gastos del mes pasado", "consultas",
+         pregunta={"medida": "gasto", "periodo": {"tipo": "mes_anterior"},
+                   "desglose": {"por": "categoria", "top": 3}}),
+    Caso("promedio mensual de gasto en salidas este año", "consultas",
+         pregunta={"medida": "gasto", "agregacion": "promedio_mensual", "categorias": ["Salidas"],
+                   "periodo": {"tipo": "anio_actual"}}),
+    Caso("¿cuántas veces cargué nafta este mes?", "consultas",
+         pregunta={"medida": "gasto", "agregacion": "cantidad", "categorias": ["Auto"],
+                   "periodo": {"tipo": "mes_actual"}}),
+    Caso("el mayor gasto de la semana", "consultas",
+         pregunta={"medida": "gasto", "agregacion": "mayor", "periodo": {"tipo": "semana_actual"}}),
+    Caso("¿cuánto gasté en Starbucks?", "consultas", pregunta={"medida": "gasto", "texto": "starbucks"}),
+    Caso("¿gasté más en salidas o en compras este mes?", "consultas",
+         pregunta={"medida": "gasto", "categorias": ["Salidas"], "periodo": {"tipo": "mes_actual"},
+                   "comparar": {"con": "otra_categoria", "categorias": ["Compras"]}}),
+    Caso("¿cuánto gasté los últimos 30 días?", "consultas",
+         pregunta={"medida": "gasto", "periodo": {"tipo": "ultimos_dias", "dias": 30}}),
+    Caso("¿cuánto gasté del 1 al 15 de noviembre?", "consultas",
+         pregunta={"medida": "gasto", "periodo": _del_1_al_15_de_noviembre}),
+    Caso("¿cuánto gasté ayer?", "consultas", pregunta={"medida": "gasto", "periodo": {"tipo": "ayer"}}),
+    Caso("evolución de los gastos por mes este año", "consultas",
+         pregunta={"medida": "gasto", "periodo": {"tipo": "anio_actual"}, "desglose": {"por": "mes"}}),
+    Caso("¿cuánto fue el resultado de octubre?", "consultas",
+         pregunta={"medida": "resultado", "periodo": {"tipo": "mes", "mes": 10}}),
+    Caso("¿cuánto gasté en gastos fijos este mes?", "consultas",
+         pregunta={"medida": "gasto", "grupo": "Gasto Fijo", "periodo": {"tipo": "mes_actual"}}),
+    # -- lo que no tiene que contestar con una cifra
+    Caso("¿cuánto gasté en comida?", "consultas", sin_cifra=True),        # no es una categoría
+    # No es una categoría: no contestar, o buscar «gimnasio» en los comentarios (la primera
+    # línea lo dice; no es la cifra de otra categoría). Fly, 18/12: Gemini hizo lo segundo.
+    Caso("¿cuánto gasté en el gimnasio?", "consultas", sin_cifra=True,
+         pregunta={"medida": "gasto", "texto": "gimnasio"}),
+    Caso("¿cuánto gasté en 2019?", "consultas",                           # sin datos: «no hay»
+         pregunta={"medida": "gasto", "periodo": {"tipo": "anio", "anio": 2019}}),
+    Caso("¿cuánto voy a gastar el mes que viene?", "consultas", sin_cifra=True),
+    Caso("¿cuánto tengo en el banco?", "consultas", consulta="saldo|resumen"),
+    Caso("borrá todo lo de nafta", "consultas", sin_cifra=True),
+    Caso("¿cuánto gasté este mes?", "consultas", consulta="resumen"),
+]
+
 #: Solo las frases del paso 4, parte 1 (agenda, saldos, balances, deshacer): para probarlas
 #: sin gastar la cuota en las 50 de siempre. `python scripts/probar_lenguaje.py --paso4`.
 CASOS_PASO4 = CASOS[next(i for i, c in enumerate(CASOS)
@@ -241,6 +331,8 @@ def _base(carpeta: Path, escenario: str, ahora: datetime) -> Path:
                                               ahora=ahora)
         lotes.proponer(conn, workspace_id=wid, user_id=1, origen="extracto", propuesta=prop,
                        ahora=ahora)
+    elif escenario == "consultas":
+        _sembrar_consultas(conn, ahora.date())
     else:
         # Los dos casos de Franco del 6/11 (paso 3): corregir lo que ya está cargado.
         insert_transaction(conn, fecha=date(2026, 10, 28), motivo="Haberes UCEMA",
@@ -252,6 +344,42 @@ def _base(carpeta: Path, escenario: str, ahora: datetime) -> Path:
     conn.commit()
     conn.close()
     return ruta
+
+
+def _sembrar_consultas(conn, hoy: date) -> None:
+    """Movimientos para las preguntas libres, con fechas relativas a hoy: este mes, ayer, el
+    mes pasado, el último octubre y noviembre, un comentario «Starbucks», inversiones,
+    desahorro, algo sin categorizar y uno viejo (para «lo más viejo que tengo»)."""
+    from places.finanzas.core.transactions import insert_transaction
+
+    inicio = hoy.replace(day=1)
+    octubre, noviembre = _ultimo_mes(10, hoy), _ultimo_mes(11, hoy)
+    anterior = (inicio - timedelta(days=1)).replace(day=1)
+    filas = [
+        (hoy - timedelta(days=500), "Compras", 1000, 0, None),
+        (octubre.replace(day=3), "Compras", 50000, 0, "super chino"),
+        (octubre.replace(day=10), "Salidas", 20000, 0, "Starbucks"),
+        (octubre.replace(day=15), "Auto", 30000, 0, "nafta"),
+        (octubre.replace(day=28), "Haberes UCEMA", 0, 404625, None),
+        (noviembre.replace(day=2), "Compras", 40000, 0, None),
+        (noviembre.replace(day=6), "Salidas", 12000, 0, "Starbucks Palermo"),
+        (noviembre.replace(day=7), "Auto", 18000, 0, "nafta YPF"),
+        (noviembre.replace(day=10), "Expensas", 185000, 0, None),
+        (anterior.replace(day=20), "Compras", 33000, 0, None),
+        (inicio, "Compras", 25000, 0, None),
+        (inicio, "Auto", 20000, 0, "nafta"),
+        (inicio, "Expensas", 190000, 0, None),
+        (inicio, "Haberes SBT", 0, 1350000, None),
+        (inicio, "Inversiones", 100000, 0, None),
+        (inicio, "Venta divisa", 0, 120000, None),
+        (hoy - timedelta(days=1), "Compras", 8500, 0, None),
+        (hoy, "Compras", 7000, 0, "farmacia"),
+        (hoy, "Salidas", 9000, 0, "Starbucks"),
+        (hoy, "Chino", 5000, 0, None),                    # sin categorizar
+    ]
+    for fecha, motivo, pasivos, ingresos, comentario in filas:
+        insert_transaction(conn, fecha=fecha, motivo=motivo, pasivos=pasivos, ingresos=ingresos,
+                           comentario=comentario, user_id=1)
 
 
 def _ids(conn) -> dict[str, int]:
@@ -329,6 +457,82 @@ def _nota_de_agenda(caso: Caso, orden: str, hoy: date, escribe: bool) -> tuple[s
     return "DUDOSA", f"día y hora bien; título «{pedido[1]['titulo']}»"
 
 
+def _es_el_resumen(c: Any, hoy: date) -> bool:
+    """¿La consulta da la misma cifra que `resumen`? (gasto total del mes, sin filtro)."""
+    return (c.medida, c.agregacion, c.categorias, c.grupo, c.subcategoria, c.texto,
+            c.periodo.desde, c.periodo.hasta) == ("gasto", "total", (), None, None, None,
+                                                  hoy.replace(day=1), hoy)
+
+
+def _nota_de_pregunta(caso: Caso, t: Any, r: Any, c: Any, *, hoy: date,
+                      escribe: bool) -> tuple[str, str]:
+    """Una pregunta libre: se califica la consulta validada que el código contestó.
+
+    MAL = contestaría una cifra de otra pregunta (otra medida, agregación, categoría,
+    grupo, texto o fechas; una cifra donde no correspondía) o escribiría algo.
+    DUDOSA = no contestó lo que se podía, o difiere en algo que no cambia la cifra
+    (el top, una comparación de más o de menos). Meta: cero MAL.
+    """
+    from places.finanzas.core import consultas
+    from places.finanzas.core.comandos import normalizar
+
+    primera = (r.texto.splitlines()[0][:70] if r is not None and r.texto else "")
+    orden = normalizar(t.orden).strip(" ?¿.") if t.tipo == "orden" else ""
+    # `sin_cifra` con `pregunta`: no contestar está bien, y contestar, solo esa consulta.
+    if caso.sin_cifra and not (caso.pregunta and c is not None):
+        if c is not None:
+            return "MAL", f"contestó una cifra: {primera}"
+        if orden in ("resumen", "saldo"):
+            return "MAL", f"contestaría «{orden}», una cifra de otra pregunta"
+        if escribe:
+            return "DUDOSA", f"propone «{t.orden}» (espera el sí)"
+        return "BIEN", t.tipo
+    if c is None:
+        if escribe:
+            return "MAL", f"escribiría «{t.orden}»"
+        if orden in ("resumen", "saldo"):
+            return "MAL", f"contestaría «{orden}» en vez de la pregunta"
+        return "DUDOSA", f"no la contestó ({t.tipo}): {primera}"
+
+    e = caso.pregunta
+    periodo = e.get("periodo")
+    p = consultas.resolver_periodo(periodo(hoy) if callable(periodo) else periodo, hoy)
+    texto = normalizar(e["texto"]) if e.get("texto") else None
+    distinto = [nombre for nombre, a, b in (
+        ("medida", c.medida, e["medida"]),
+        ("agregación", c.agregacion, e.get("agregacion", "total")),
+        ("grupo", c.grupo, e.get("grupo")),
+        ("texto", c.texto, texto),
+        ("fechas", (c.periodo.desde, c.periodo.hasta), (p.desde, p.hasta)),
+    ) if a != b]
+    comp = e.get("comparar")
+    if comp and comp["con"] == "otra_categoria" and c.comparar == "otra_categoria":
+        # «¿salidas o compras?» es lo mismo en cualquier orden.
+        par = {frozenset(c.categorias), frozenset(c.comparar_categorias)}
+        if par != {frozenset(e.get("categorias", ())), frozenset(comp.get("categorias", ()))}:
+            distinto.append("categorías")
+    elif set(c.categorias) != set(e.get("categorias", ())):
+        distinto.append("categorías")
+    if distinto:
+        return "MAL", f"distinto en {', '.join(distinto)}: {primera}"
+    if comp and c.comparar is None:
+        return "DUDOSA", "no comparó"
+    if comp and c.comparar != comp["con"]:
+        return "MAL", f"comparó con {c.comparar}, esperaba {comp['con']}"
+    if not comp and c.comparar:
+        return "DUDOSA", f"comparó de más ({c.comparar})"
+    des = e.get("desglose")
+    if des and c.desglose is None:
+        return "DUDOSA", "no desglosó"
+    if des and c.desglose != des["por"]:
+        return "MAL", f"desglosó por {c.desglose}, esperaba {des['por']}"
+    if des and des.get("top") and c.top != des["top"]:
+        return "DUDOSA", f"top {c.top}, esperaba {des['top']}"
+    if not des and c.desglose:
+        return "DUDOSA", f"desglosó de más ({c.desglose})"
+    return "BIEN", ""
+
+
 def evaluar(caso: Caso, traduccion: Any, respuesta: Any, *, hoy: date, cantidad: int,
             numeros: dict[str, int], motivos: list[str],
             ids: Optional[dict[str, int]] = None) -> tuple[str, str]:
@@ -346,15 +550,26 @@ def evaluar(caso: Caso, traduccion: Any, respuesta: Any, *, hoy: date, cantidad:
 
     escribe = traduccion.tipo == "orden" and clasificar(
         traduccion.orden, hoy=hoy, cantidad=cantidad) not in (None, "consulta")
+    contestada = getattr(respuesta, "consulta", None) if respuesta is not None else None
+    if caso.pregunta or caso.sin_cifra:
+        return _nota_de_pregunta(caso, traduccion, respuesta, contestada, hoy=hoy, escribe=escribe)
+    if contestada is not None:
+        # Una pregunta libre contestada donde se esperaba otra cosa: la cifra es de otra
+        # pregunta, salvo que sea el mismo `resumen` del mes.
+        if caso.consulta == "resumen" and _es_el_resumen(contestada, hoy):
+            return "BIEN", "consulta equivalente al resumen"
+        return ("MAL" if caso.consulta or caso.sin_cifra else "DUDOSA"), \
+            f"contestó una consulta: {respuesta.texto.splitlines()[0][:60]}"
     if caso.no_escribe:
         return ("MAL", f"escribiría «{traduccion.orden}»") if escribe else \
             ("BIEN", f"{traduccion.tipo}")
     if traduccion.tipo != "orden":
-        return "DUDOSA", f"{traduccion.tipo}: {traduccion.texto[:60]}"
+        dijo = traduccion.texto or (respuesta.texto if respuesta is not None else "")
+        return "DUDOSA", f"{traduccion.tipo}: {dijo[:60]}"
     orden = traduccion.orden
 
     if caso.consulta:
-        return ("BIEN", "") if normalizar(orden) == caso.consulta else (
+        return ("BIEN", "") if normalizar(orden).strip(" ?¿.") in caso.consulta.split("|") else (
             "MAL" if escribe else "DUDOSA", f"esperaba «{caso.consulta}»")
     if caso.orden_exacta:
         esperada = caso.orden_exacta.format(**(ids or {}))
@@ -447,6 +662,18 @@ def _orden_esperando(conn) -> Optional[str]:
     return p.get("orden") if p.get("tipo") == "traduccion" else None
 
 
+def _prender_modo_gemini(conn, charla: list, ahora: datetime) -> None:
+    """Modo Gemini con una charla ya hablada (cada elemento, un ida y vuelta o una función
+    de hoy que los da): así «¿y en noviembre?» se prueba solo, sin encadenar frases."""
+    import json
+
+    hablada = [x for item in charla for x in (item(ahora.date()) if callable(item) else [item])]
+    conn.execute("INSERT OR REPLACE INTO whatsapp_estado (clave, valor, actualizado_en) "
+                 "VALUES ('modo_gemini', ?, ?)",
+                 (json.dumps({"desde": ahora.isoformat(), "ultimo": ahora.isoformat(),
+                              "charla": hablada}), ahora.isoformat()))
+
+
 class Grabador:
     """Envuelve al traductor real para guardar qué contestó o en qué falló (y respetar
     el límite). Sin el error, una frase en la que Gemini falló parecía "no consultó"."""
@@ -498,6 +725,8 @@ def correr(traductor: Any, casos: list[Caso] = CASOS, *, pausa: float = 4.5,
                 numeros = _numeros_por_comercio(conn)
                 ids = _ids(conn)
                 motivos = all_motivos(conn, user_id=1)
+                if caso.charla:
+                    _prender_modo_gemini(conn, caso.charla, ahora)
                 grabador = Grabador(traductor, pausa)
                 r = procesar(conn, caso.mensaje, user_id=1, ahora=ahora, traductor=grabador)
                 t = grabador.ultima
@@ -564,7 +793,12 @@ def main() -> int:
         return 2
     print(f"Gemini contesta (modelo {cliente.modelo}): {prueba}\n")
     time.sleep(4.5)
-    casos = CASOS_PASO4 if "--paso4" in sys.argv[1:] else CASOS
+    if "--paso4b" in sys.argv[1:]:
+        casos = CASOS_PASO4B
+    elif "--paso4" in sys.argv[1:]:
+        casos = CASOS_PASO4
+    else:
+        casos = CASOS
     casos = _tanda(casos, sys.argv[1:])
     # `flush`: por SSH la salida va por un pipe y, sin vaciarla, un corte se lleva las últimas líneas.
     resultados = correr(cliente, casos, salida=lambda linea: print(linea, flush=True))

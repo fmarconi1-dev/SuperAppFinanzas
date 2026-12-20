@@ -49,6 +49,7 @@ Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webh
 
 ## Estado
 
+- **18/12/2026 (Fase E, paso 4, parte 2; commiteado el 20/12):** `gemini.traducir` suma el tipo `consulta` con `ESQUEMA_CONSULTA` (medida, agregación, filtro, período simbólico, comparar, desglose) y las instrucciones para llenarlo sin calcular. El esquema solo orienta a Gemini: `places/finanzas/core/consultas.py` vuelve a validar todo.
 - **20/12/2026:** el bot no le contestaba a Agustina (131030 con `54…` y `549…`): el panel nuevo de Meta guarda los celulares argentinos con el 15. `formatos_envio` suma esos formatos. Test: `test_con_el_panel_nuevo_de_meta_anda_con_el_15`.
 
 - **14/12/2026 (ADR-0013, sin desplegar):** otros números en modo básico. `vinculos.py` (tabla `whatsapp_vinculos`, M26), `servidor.recibir` decide por remitente, `_Trabajo` lleva `workspace_id` y `duenio`, `procesar_basico` inyectado desde `api.py`, política de privacidad "personal y familiar". Tests: `tests/test_secretario_basico.py`.

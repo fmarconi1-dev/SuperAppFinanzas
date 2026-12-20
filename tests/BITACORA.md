@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: 1a329a77d065 -->
+<!-- huella: 92f0855e20c0 -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 
@@ -48,6 +48,7 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 
 ## Estado
 
+- **20/12/2026:** `test_consultas.py` (preguntas libres, parte 2 del paso 4) y casos nuevos en `test_probar_lenguaje.py`. `test_el_resumen_del_mes_vale_como_consulta` esperaba MAL para una consulta de *ingreso* sobre «cuánto llevo gastado», pero `consultas.validar` la frena (repregunta, sin cifra): ahora es DUDOSA, y el MAL se prueba con una consulta válida que no es el resumen. `test_api_whatsapp.py`: formatos con el 15 (`test_con_el_panel_nuevo_de_meta_anda_con_el_15`).
 - **14/12/2026:** `test_secretario_basico.py` (33, ADR-0013). Suite: 1200 passed. `test_scripts_backup.py::test_el_restore_respalda_lo_que_hay_antes_de_pisarlo` ahora busca `sftp put` (el arreglo del 4/12 dejó `sftp shell` solo en un comentario).
 
 - **4/11/2026:** `test_probar_lenguaje.py`: el evaluador del script de la Fase E, con un traductor falso (que nada que cargaría algo distinto salga BIEN).

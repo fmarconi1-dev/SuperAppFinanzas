@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: 1c41a3faf43a -->
+<!-- huella: 7994613a0790 -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
@@ -85,6 +85,7 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 ## Estado
 
 - **Funciona:** en producción.
+- **18/12/2026 (Fase E, paso 4, parte 2; commiteado el 20/12; en producción desde v69 con `LENGUAJE_NATURAL=1`, sin la prueba formal contra Gemini):** preguntas libres. `consultas.py` (nuevo, solo lee): `validar` (menús cerrados, categorías que existen, y la categoría, el mes o las fechas tienen que estar en el mensaje; si no, `ConsultaInvalida` y repregunta, nunca una cifra), `resolver_periodo` (las fechas las pone el reloj, no Gemini), `responder` (mismas reglas que el Dashboard; la primera línea dice cómo entendió la pregunta). `lenguaje.py` contesta el tipo `consulta` sin *sí*; `Respuesta.consulta` la expone para `probar_lenguaje.py`. `AYUDA` suma ejemplos de preguntas. Tests: `tests/test_consultas.py`.
 - **14/12/2026 (ADR-0013, sin desplegar):** `procesar(basico=True)` para otra persona: gastos, varios con *ok*, *sí*/*no*, `resumen` sin la línea de FIMA (`con_saldo=False`), `deshacer`, `AYUDA_BASICA`; lo demás `NO_HABILITADO`. `_categorizar_lo_nuevo` pasa lo «Sin categorizar» de su espacio a Gasto Variable o Ingreso. Estado del canal con prefijo por persona; `deshacer` por remitente. Tests: `tests/test_secretario_basico.py`.
 - **4/12/2026 (sobrantes pagados por banco, sin desplegar):** un sobrante también se puede contestar *banco* (`N banco`, `sobrantes banco`): salió de la cuenta pero no coincide renglón a renglón (carga neta de varios débitos, un redondeo, un consumo de tarjeta). Rol `banco`, no cuenta como efectivo ni mueve el saldo.
 - **1/12/2026 (el saldo no se toca, sin desplegar):** pedido de Franco: el saldo de la app es el real y conciliar no puede moverlo. La propuesta ahora termina con **«💰 Saldo de la app: hoy X, con esto queda Y»** (`efecto_en_saldo`: lo que se carga mueve la app lo mismo que movió la caja; una corrección de monto, la diferencia; lo emparejado, interno, «ya cargado» o de tarjeta, nada). `N ya cargado` (y rangos) sirve ahora también para lo que **falta**: no se carga y la fila queda `cargada_a_mano`. `MERPAGO*` es Compras; `MERPAGO*CMORRES` de más de $100.000 es Salidas y su devolución resta de Salidas (categoría de la compra que reparte). `Haberes Fundación` cuenta para el mes siguiente como UCEMA (`FECHA_MES_SIGUIENTE`), así el depósito del 27/11 empareja con lo cargado el 1/12. Con el extracto real del 30/11 quedan 25 faltantes que moverían la app −$1.297.337,45: si ya están cargados a mano, `del 1 al 25 ya cargado` lo deja en 0. Tests: `tests/test_conciliacion.py` (`test_el_saldo_se_mueve_exactamente_lo_que_se_movio_la_caja` y otros).

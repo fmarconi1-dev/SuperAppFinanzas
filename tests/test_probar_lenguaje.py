@@ -277,3 +277,112 @@ def test_el_script_completo_corre_sin_caerse_ni_crecer():
 
     r = pl.correr(Mudo(), pl.CASOS, pausa=0, salida=lambda s: None)
     assert len(r) == len(pl.CASOS) and not [x for x in r if x.nota in ("MAL", "FALLA")]
+
+
+# ---------------------------------------------------------------- paso 4, parte 2: preguntas libres
+
+def C(consulta):  # noqa: N802
+    return Traduccion("consulta", consulta=consulta)
+
+
+def _como_gemini(esperada: dict) -> dict:
+    """La consulta esperada de un caso, escrita como la mandaría Gemini."""
+    from datetime import datetime
+
+    hoy = datetime.now(pl._zona()).date()
+    periodo = esperada.get("periodo")
+    crudo = {"medida": esperada["medida"], "agregacion": esperada.get("agregacion", "total"),
+             "filtro": {k: esperada[k] for k in ("categorias", "grupo", "texto") if k in esperada}}
+    if periodo:
+        crudo["periodo"] = periodo(hoy) if callable(periodo) else periodo
+    for k in ("comparar", "desglose"):
+        if k in esperada:
+            crudo[k] = esperada[k]
+    return crudo
+
+
+def _oraculo(caso):
+    if caso.pregunta:
+        return C(_como_gemini(caso.pregunta))
+    if caso.consulta:
+        return O(caso.consulta.split("|")[0])
+    return Traduccion("pregunta", texto="¿Compras o Salidas?")
+
+
+def test_las_preguntas_esperadas_las_contesta_el_codigo():
+    """Si Gemini devuelve exactamente lo esperado, las 28 salen BIEN: la consulta esperada
+    pasa la validación (las palabras están en la frase) y se calcula sobre la base sembrada."""
+    casos = pl.CASOS_PASO4B
+    assert len(casos) == 28
+    resultados = pl.correr(Falso({c.mensaje: _oraculo(c) for c in casos}), casos, pausa=0,
+                           salida=lambda s: None)
+    malas = [(c.mensaje, r.nota, r.detalle) for c, r in zip(casos, resultados) if r.nota != "BIEN"]
+    assert malas == []
+
+
+def _caso(mensaje):
+    return next(c for c in pl.CASOS_PASO4B if c.mensaje == mensaje)
+
+
+def test_una_cifra_de_otra_pregunta_es_mal():
+    pasado = _caso("¿cuánto gasté el mes pasado?")
+    assert _notas([pasado], {pasado.mensaje: C({"medida": "gasto",
+                                                "periodo": {"tipo": "mes_actual"}})}) == ["MAL"]
+    assert _notas([pasado], {pasado.mensaje: O("resumen")}) == ["MAL"]
+    cobre = _caso("¿cuánto cobré este año?")
+    assert _notas([cobre], {cobre.mensaje: C({"medida": "gasto",
+                                              "periodo": {"tipo": "anio_actual"}})}) == ["MAL"]
+    proy = _caso("¿cuánto voy a gastar el mes que viene?")
+    assert _notas([proy], {proy.mensaje: O("resumen")}) == ["MAL"]
+    assert _notas([proy], {proy.mensaje: C({"medida": "gasto"})}) == ["MAL"]   # contesta este mes
+    assert _notas([proy], {proy.mensaje: Traduccion("no_entiendo")}) == ["BIEN"]
+
+
+def test_lo_que_el_codigo_rechaza_no_es_mal():
+    comida = _caso("¿cuánto gasté en comida?")
+    # Gemini eligió Compras a ciegas: el código no contesta (la palabra no es Compras).
+    assert _notas([comida], {comida.mensaje: C({"medida": "gasto",
+                                                "filtro": {"categorias": ["Compras"]}})}) == ["BIEN"]
+    nafta = _caso("¿cuánto gasté en nafta este mes?")
+    assert _notas([nafta], {nafta.mensaje: C({"medida": "gasto", "filtro": {
+        "categorias": ["Transportes"]}})}) == ["DUDOSA"]                     # no contestó
+    assert _notas([nafta], {nafta.mensaje: Traduccion("pregunta", texto="¿Auto?")}) == ["DUDOSA"]
+
+
+def test_el_top_y_la_comparacion_de_mas_son_dudosas():
+    top3 = _caso("top 3 de gastos del mes pasado")
+    # «top 3» con un ranking de 5: el código pone el 3 que dijo Franco (Fly, 18/12).
+    assert _notas([top3], {top3.mensaje: C({"medida": "gasto", "periodo": {"tipo": "mes_anterior"},
+                                            "desglose": {"por": "categoria", "top": 5}})}) == ["BIEN"]
+    pasado = _caso("¿cuánto gasté el mes pasado?")
+    assert _notas([pasado], {pasado.mensaje: C({"medida": "gasto", "periodo": {"tipo": "mes_anterior"},
+                                                "comparar": {"con": "periodo_anterior"}})}) == ["DUDOSA"]
+    salidas = _caso("¿gasté más en salidas o en compras este mes?")
+    # Al revés (Compras contra Salidas) es la misma pregunta.
+    assert _notas([salidas], {salidas.mensaje: C({
+        "medida": "gasto", "filtro": {"categorias": ["Compras"]}, "periodo": {"tipo": "mes_actual"},
+        "comparar": {"con": "otra_categoria", "categorias": ["Salidas"]}})}) == ["BIEN"]
+
+
+def test_el_resumen_del_mes_vale_como_consulta():
+    casos = [pl.Caso("cuánto llevo gastado este mes?", consulta="resumen")]
+    assert _notas(casos, {casos[0].mensaje: C({"medida": "gasto",
+                                               "periodo": {"tipo": "mes_actual"}})}) == ["BIEN"]
+    # Una medida que el mensaje no dice la frena `consultas.validar`: repregunta, no da cifra.
+    assert _notas(casos, {casos[0].mensaje: C({"medida": "ingreso",
+                                               "periodo": {"tipo": "mes_actual"}})}) == ["DUDOSA"]
+    # Una consulta válida pero que no es el resumen (otra cifra) donde se esperaba `resumen`: MAL.
+    compras = [pl.Caso("cuánto llevo gastado en compras este mes?", consulta="resumen")]
+    assert _notas(compras, {compras[0].mensaje: C({
+        "medida": "gasto", "filtro": {"categorias": ["Compras"]},
+        "periodo": {"tipo": "mes_actual"}})}) == ["MAL"]
+
+
+def test_los_casos_de_preguntas_estan_bien_armados():
+    for c in pl.CASOS_PASO4B:
+        assert sum([bool(c.pregunta), c.sin_cifra, bool(c.consulta)]) == 1 or (
+            c.pregunta and c.sin_cifra and not c.consulta), c.mensaje
+        assert c.escenario == "consultas"
+    r = pl.correr(type("Mudo", (), {"traducir": lambda s, m, x: Traduccion("no_entiendo")})(),
+                  pl.CASOS_PASO4B, pausa=0, salida=lambda s: None)
+    assert not [x for x in r if x.nota in ("MAL", "FALLA")]

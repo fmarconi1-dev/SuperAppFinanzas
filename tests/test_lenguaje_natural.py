@@ -701,7 +701,7 @@ def test_el_cliente_traduce_con_el_esquema(gemini_falso):  # noqa: F811
     assert t == Traduccion("orden", orden="ayer 5000, compras")
     _, _, cuerpo = gemini_falso["pedidos"][0]
     assert cuerpo["generationConfig"]["responseSchema"]["properties"]["tipo"]["enum"] == [
-        "orden", "pregunta", "respuesta", "no_entiendo"]
+        "orden", "consulta", "pregunta", "respuesta", "no_entiendo"]
     textos = [p["text"] for p in cuerpo["contents"][0]["parts"]]
     assert textos[1] == "CONTEXTO\nHoy: martes" and textos[2].endswith("ayer 5 lucas en el chino")
 

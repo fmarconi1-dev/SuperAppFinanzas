@@ -87,7 +87,9 @@ AYUDA = (
     "  • partir #511 19400 + 1000 propina — lo parte en gastos que suman lo mismo\n\n"
     "*Gemini*\n"
     "  • hola gemini — me escribís como te salga y me acuerdo de la charla\n"
-    "  • chau gemini — vuelvo al formato de siempre (se apaga solo a los 30 min)\n\n"
+    "  • chau gemini — vuelvo al formato de siempre (se apaga solo a los 30 min)\n"
+    "  • preguntas: «¿cuánto gasté en salidas en noviembre?», «¿en qué gasto más?»,\n"
+    "    «¿gasté más este mes que el pasado?» — te digo cómo lo entendí y la cifra\n\n"
     "*Comandos*\n"
     "  • resumen — gastos e ingresos del mes\n"
     "  • fima 512.300 efectivo 98.000 — tus saldos, para el ajuste\n"
@@ -115,6 +117,9 @@ class Respuesta:
     #: El parser no lo entendió (o leyó una categoría nueva): con un traductor
     #: (Fase E, ADR-0012), `procesar` le pide a Gemini la orden.
     entender: bool = False
+    #: La consulta cerrada que se contestó (`consultas.Consulta`), si fue una pregunta
+    #: libre (Fase E, paso 4, parte 2): la mira `scripts/probar_lenguaje.py`.
+    consulta: Optional[Any] = None
 
 
 @dataclass

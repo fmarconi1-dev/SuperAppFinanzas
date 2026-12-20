@@ -623,6 +623,73 @@ def _misma_carga(orden: str, texto: str, hoy: date) -> bool:
         (b.fecha, b.monto, b.es_ingreso, normalizar(b.categoria))
 
 
+# -- Preguntas libres (paso 4, parte 2; ADR-0012 §8 y §9): Gemini traduce la pregunta a
+# una consulta cerrada y el código calcula y escribe la respuesta. Gemini nunca redacta
+# una cifra de plata: si la pone en un texto, se tapa (salvo que esté tal cual en el
+# contexto que vio, como un renglón de la propuesta abierta: «¿qué es el 2?»).
+
+NO_PUDE_CONSULTA = ("🤖 No pude armar esa consulta (las cifras te las doy yo, calculadas). "
+                    "Probá con la categoría y el período, por ejemplo: «¿cuánto gasté en "
+                    "Compras en noviembre?».")
+
+_RE_CIFRA = re.compile(
+    r"\$\s*\d[\d.,]*"                                                   # $45.000
+    r"|\b\d+(?:[.,]\d+)?\s*(?:mil|k|lucas?|palos?|millon(?:es)?)\b"     # 20 lucas
+    r"|\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b"                                # 45.000
+    r"|\b\d{4,}(?:,\d+)?\b",                                            # 45000 (no un año)
+    re.IGNORECASE)
+_RE_NUMERO = re.compile(r"\d[\d.,]*\d|\d")
+
+
+def _valor_cifra(crudo: str) -> Optional[float]:
+    t = normalizar(crudo).replace("$", "").strip()
+    if m := re.fullmatch(r"([\d.,]+)\s*(mil|k|lucas?|palos?|millon(?:es)?)", t):
+        return _monto(m.group(1), m.group(2))
+    return _monto(t.replace(" ", ""))
+
+
+def cifra_inventada(texto: str, ctx: str) -> bool:
+    """¿El texto de Gemini trae un monto que no está en el contexto que vio?
+
+    Un año («2026») no es un monto. Un monto del contexto (un renglón de la propuesta,
+    algo cargado) sí vale: contestar «¿qué es el 2?» con «$10.000 de …» es leer, no
+    calcular. Una suma que Gemini hizo no está en el contexto.
+    """
+    vistos = {round(v, 2) for c in _RE_NUMERO.findall(ctx) if (v := _monto(c)) is not None}
+    for m in _RE_CIFRA.finditer(texto):
+        crudo = m.group(0)
+        if re.fullmatch(r"(19|20)\d\d", crudo):
+            continue
+        v = _valor_cifra(crudo)
+        if v is None or round(v, 2) not in vistos:
+            return True
+    return False
+
+
+def _contestar_consulta(conn: sqlite3.Connection, crudo: Optional[dict], texto: str, *,
+                        user_id: int, wid: int, hoy: date,
+                        charla: Optional[list]) -> Respuesta:
+    from places.finanzas.core import consultas   # diferido: consultas usa comandos
+
+    categorias = consultas.categorias_de(conn, wid)
+    for motivo in all_motivos(conn, user_id=user_id):
+        categorias.setdefault(motivo, (None, None))
+    # En modo Gemini, «¿y en noviembre?» sigue lo hablado: lo que dijo Franco y lo que le
+    # contestó el Secretario (decisión 4: las cifras viajan en la charla, sin recortar).
+    hablado = "\n".join(f"{c['franco']}\n{c['secretario']}" for c in (charla or []))
+    fila = conn.execute("SELECT MIN(fecha) FROM transacciones WHERE workspace_id = ?",
+                        (wid,)).fetchone()
+    primera = date.fromisoformat(fila[0]) if fila and fila[0] else None
+    pistas = consultas.pistas_por_categoria(PISTAS)
+    try:
+        c = consultas.validar(crudo, mensaje=texto, hoy=hoy, categorias=categorias,
+                              pistas=pistas, charla=hablado, primera=primera)
+    except consultas.ConsultaInvalida as e:
+        return Respuesta(f"🤖 {e}", "consulta")
+    return Respuesta("🤖 " + consultas.responder(conn, c, user_id=user_id, hoy=hoy, pistas=pistas),
+                     "consulta", consulta=c)
+
+
 def entender(
     conn: sqlite3.Connection,
     texto: str,
@@ -657,9 +724,9 @@ def entender(
         if calculado is not None and calculado.resultado == "pendiente":
             _borrar_pendiente(conn)
 
+    ctx = contexto(conn, user_id=user_id, wid=wid, hoy=hoy, ahora=ahora, charla=charla)
     try:
-        t = traductor.traducir(texto, contexto(conn, user_id=user_id, wid=wid, hoy=hoy,
-                                               ahora=ahora, charla=charla))
+        t = traductor.traducir(texto, ctx)
     except GeminiNoDisponible as e:
         r = de_siempre()
         return Respuesta(r.texto + f"\n\n(Quise entenderlo con Gemini y no pude: {e}.)",
@@ -667,7 +734,15 @@ def entender(
 
     if t.tipo in ("pregunta", "respuesta") and t.texto:
         sin_pregunta_vieja()
+        if cifra_inventada(t.texto, ctx):
+            return Respuesta(NO_PUDE_CONSULTA, "consulta")
         return Respuesta("🤖 " + t.texto, "consulta")
+    if t.tipo == "consulta":
+        # Una pregunta libre no escribe: se contesta sin *sí*, no deja pendiente y no
+        # toca la propuesta abierta (sigue esperando su *ok*).
+        sin_pregunta_vieja()
+        return _contestar_consulta(conn, t.consulta, texto, user_id=user_id, wid=wid, hoy=hoy,
+                                   charla=charla)
     if t.tipo != "orden" or not t.orden or _misma_carga(t.orden, texto, hoy):
         return de_siempre()
 

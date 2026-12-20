@@ -189,3 +189,12 @@
 - **Qué pasó:** `probar_lenguaje.py` en Fly dio 49 BIEN · 1 MAL: «el lunes» salió 12/12 (sábado) y era el 14/12. Gemini calcula mal las fechas.
 - **Arreglo:** `lenguaje.fecha_del_dia` y `_con_dias_de_la_semana`: el código resuelve (o corrige) la fecha de gastos, eventos, tareas y `#N fecha` cuando el mensaje nombra un día de la semana; lo explícito del mensaje (hoy, ayer, DD/MM) gana. La orden corregida es la que Franco ve en «Entendí:» antes del *sí*.
 - **Estado:** ✅ en código y tests; falta volver a correr la prueba en Fly con el deploy.
+
+## 2026-12-18 / 20 — Preguntas libres (Fase E, paso 4, parte 2)
+
+- **Qué:** `core/consultas.py` (valida la consulta cerrada de Gemini, resuelve fechas con el reloj y calcula con las reglas del Dashboard; solo lee), `lenguaje.py` la contesta sin *sí*, `probar_lenguaje.py` suma 28 preguntas de prueba. Lo escribió una sesión del 18/12 que quedó sin commitear; el 20/12 se actualizó un test que había quedado viejo (la validación ahora frena una medida que el mensaje no dice) y se commiteó.
+- **Estado:** 🟡 en código y tests, **sin la prueba formal contra Gemini**. Ya está en producción (v69: `fly deploy` sube la carpeta local) y `LENGUAJE_NATURAL=1`, así que corre.
+
+## 2026-12-20 — Agustina, en marcha
+
+- **Qué:** se vinculó el WhatsApp de Agustina (`Gugui`). El bot recibía sus mensajes pero Meta rechazaba las respuestas (131030): el panel nuevo guardó su celular con el 15. `whatsapp_meta.formatos_envio` prueba ese formato (`b316cec`). Desplegado y verificado: le contesta, y su «2500, pilates» + «No» no dejó nada cargado ni en su espacio ni en el de Franco.

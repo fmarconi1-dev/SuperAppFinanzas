@@ -1,6 +1,6 @@
 # scripts/
 
-<!-- huella: 7529a69f4b49 -->
+<!-- huella: c187a4c9327c -->
 
 Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa.
 
@@ -28,6 +28,7 @@ Resumen: Operación y mantenimiento: backups remotos (PowerShell + verificación
 
 ## Estado
 
+- **18/12/2026 (commiteado el 20/12):** `probar_lenguaje.py` suma el escenario `consultas` (`CASOS_PASO4B`, 28 preguntas) y califica la consulta que el código contestó (`_nota_de_pregunta`): MAL si da la cifra de otra pregunta o escribiría algo; DUDOSA si no contestó lo que podía. Una consulta igual al `resumen` del mes vale donde se esperaba `resumen`.
 - **14/12/2026:** `vincular_whatsapp.py` (ADR-0013): `usuarios`, `listar`, `vincular <usuario> <número>`, `desvincular <usuario>`. Se corre en Fly (`fly ssh console -a superapp-finanzas -C "python /app/scripts/vincular_whatsapp.py …"`): necesita `SUPERAPP_DEFAULT_USER` y `WHATSAPP_NUMERO_AUTORIZADO` para no vincular a Franco. Paso a paso: `docs/SUMAR-UNA-PERSONA.md`. `tests/test_scripts_backup.py` busca ahora `sftp put` (el restore respalda antes de subir): seguía buscando la shell de sftp del método viejo y estaba rojo desde el 4/12.
 
 - **Funciona:** backup remoto programado y verificado.
