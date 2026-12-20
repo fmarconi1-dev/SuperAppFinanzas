@@ -8,7 +8,7 @@
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-20 b316cec fix(whatsapp): probar el celular argentino con el 15 ante un 131030 · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-20 ad34d57 feat: preguntas libres en el Secretario (Fase E, paso 4, parte 2) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -214,21 +214,21 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `places\finanzas\views/` → `core/` (11)
 - `places\finanzas\core/` → `core\api/` (8)
 - `scripts\perf/` → `core/` (8)
-- `./` → `core\api/` (5)
 - `./` → `core/` (5)
+- `./` → `core\api/` (5)
 - `scripts/` → `core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (94 commits)
+- `.mapa/mapa.json` + `MAPA.md` (95 commits)
 - `.mapa/mapa.json` + `ESTADO.md` (59 commits)
 - `ESTADO.md` + `MAPA.md` (59 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)
 - `BITACORA.md` + `ESTADO.md` (37 commits)
-- `.mapa/mapa.json` + `tests/BITACORA.md` (29 commits)
-- `MAPA.md` + `tests/BITACORA.md` (29 commits)
+- `.mapa/mapa.json` + `tests/BITACORA.md` (30 commits)
+- `MAPA.md` + `tests/BITACORA.md` (30 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
 - `BITACORA.md` + `EN-HUMANO.md` (25 commits)
 - `ESTADO.md` + `ROADMAP.md` (24 commits)
