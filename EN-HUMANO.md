@@ -9,6 +9,18 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 ---
 
+## 20 de diciembre de 2026 — Agustina ya tiene su Secretario
+
+**Qué se hizo.** Agustina creó su cuenta, se sumó su número en el panel de Meta y se vinculó a su cuenta. Al principio el Secretario recibía sus mensajes pero no le podía contestar: Meta había guardado su número con el 15 adelante (como se marca un celular desde un fijo) y no aceptaba las otras formas de escribirlo. Ahora el Secretario prueba también esa forma, y le contesta.
+
+**Para qué te sirve.** Ella carga sus gastos por WhatsApp en su propio espacio; vos no los ves en tu app y ella no ve lo tuyo. Se revisó en la base: sus pruebas no tocaron nada tuyo.
+
+**Además** quedó guardado el trabajo de las «preguntas libres» («¿cuánto gasté en salidas en noviembre?»), que estaba hecho desde el 18/12 pero sin guardar. Ojo: ya estaba funcionando en tu Secretario, porque el deploy sube la carpeta tal como está (guardado o no) y el lenguaje natural está prendido. Solo consulta, nunca carga nada; falta la prueba formal de las 28 preguntas.
+
+**Qué sigue.** Que Agustina lo use unos días. Si alguien más de la familia quiere uno, los pasos están en `docs/SUMAR-UNA-PERSONA.md`.
+
+---
+
 ## 15 de diciembre de 2026 — Veinte arreglos de uso, de cuentas y de estética
 
 **Qué se hizo.** Una tanda grande de mejoras que pediste:

@@ -77,3 +77,6 @@
 
 ## 17/12/2026 — `core/formato.py`
 `fmt_pct` y `_es_ar` (formato numérico argentino) se movieron de `places/finanzas/helpers/_format.py` a `core/formato.py`, para que Inicio no importe helpers de Finanzas. `_format.py` los re-exporta. En el mismo ajuste: `buscar_movimientos` escapa `%`, `_` y `\` del texto buscado (`LIKE … ESCAPE`), y `_semaforo.GRUPO_TOTAL_GASTOS` nombra el grupo representante de la fila TOTAL GASTOS.
+
+## 20/12/2026 — El 15 de los celulares argentinos
+El panel nuevo de Meta guarda un celular argentino recién agregado con el 15 (`54 11 15 …`) y a esa lista no le sirven `54…` ni `549…`. `whatsapp_meta.formatos_envio` prueba también con el 15 (característica de 2, 3 o 4 cifras) y recuerda el formato que anduvo. Verificado en producción con el número de Agustina.

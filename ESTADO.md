@@ -5,15 +5,15 @@
 > Este archivo es una **foto, no una crónica**: la narrativa de cada sesión va a la `bitacora_de_trabajo.md` del módulo y a `/BITACORA.md`; lo que ya cerró se muda a `docs/archivo/ESTADO-historial.md`. Para ubicar código sin releer el repo: **`/MAPA.md`**.
 > **Verificá antes de confiar:** `git log --oneline -15` + `git status`. Si lo que ves no coincide con esto, gana lo que ves — y corregí este archivo.
 
-<!-- ultima_actualizacion: 2026-12-17 · autor: Claude (Sonnet 5.5) · handoff: `main` pusheado por Franco (`8895d32`) con ADR-0013, las 20 mejoras del 17/12 y los arreglos `e4f72f5`; el deploy lo está haciendo Franco (versión por confirmar: la última verificada es v58 del 4/12). ESTADO limpiado (lo viejo está en `docs/archivo/ESTADO-historial.md`). Fase E lista para prender: falta `LENGUAJE_NATURAL=1` en Fly, que es de Franco. Suite 1338 passed (18/12). -->
+<!-- ultima_actualizacion: 2026-12-20 · autor: Claude (Opus 5.5) · 20/12: Agustina habilitada y andando (arreglo del 15, `b316cec`, desplegado); preguntas libres commiteadas (sin probar contra Gemini). Handoff anterior (17/12): `main` pusheado por Franco (`8895d32`) con ADR-0013, las 20 mejoras del 17/12 y los arreglos `e4f72f5`; el deploy lo está haciendo Franco (versión por confirmar: la última verificada es v58 del 4/12). ESTADO limpiado (lo viejo está en `docs/archivo/ESTADO-historial.md`). Fase E lista para prender: falta `LENGUAJE_NATURAL=1` en Fly, que es de Franco. Suite 1338 passed (18/12). -->
 
 ## 🧭 Dónde estamos
 
 - **Producto:** Secretario (WhatsApp) + Inicio + Finanzas Personales, en producción en Fly.io (`superapp-finanzas`). Se trabaja **siempre en `main`**. Inversiones se retiró el 14/10 (ADR-0007; las tablas `cartera_*` siguen quietas en la base).
 - **Cerradas y en producción:** Fases A, B, C y D (gastos, briefings, tablero, conciliación), balances por WhatsApp, auditoría de rendimiento, backup diario. Detalle en `/BITACORA.md` y en el historial.
 - **En `main`, pusheado el 17/12, deploy de Franco en curso:** (1) **ADR-0013**, Secretario en modo básico para una familiar (14/12); (2) las **20 mejoras** de bugs, lógica, gráficos y usabilidad (17/12); (3) los arreglos `e4f72f5` (`fmt_pct` en `core/formato.py`, `LIKE` escapado en el buscador, `GRUPO_TOTAL_GASTOS`). Antes del deploy, backup de la base.
-- **Último deploy confirmado:** **v58 (4/12/2026)**: conciliación más amable, con el extracto hasta el 9/12 cargado en producción. Para ver la versión actual: `fly status -a superapp-finanzas`.
-- **Fase E — lenguaje natural (ADR-0012): pasos 1, 2 y 3 hechos y probados en Fly; la función sigue APAGADA.** Paso 3 con 48 BIEN · 2 DUDOSA · 0 MAL de 50 frases (7/11). Falta prenderla (`LENGUAJE_NATURAL=1`) y la prueba de Franco. El paso 4 va en dos partes (ADR-0012, ampliación del 17/12): la parte 1 (agenda, saldos, balances, `deshacer`) está en código y tests, sin probar en Fly; la parte 2 (preguntas libres) está decidida y sin empezar. Plan: `docs/PLAN-LENGUAJE-NATURAL.md`.
+- **Último deploy confirmado:** **v69 (20/12/2026)**, con ADR-0013, las 20 mejoras, el paso 4 entero (partes 1 y 2) y el arreglo del 15 (`b316cec`). **`LENGUAJE_NATURAL=1` está puesto en Fly (verificado el 20/12): el lenguaje natural está PRENDIDO en producción.** Para ver la versión actual: `fly releases -a superapp-finanzas`.
+- **Fase E — lenguaje natural (ADR-0012): pasos 1, 2 y 3 hechos y probados en Fly; **PRENDIDA en producción** (`LENGUAJE_NATURAL=1`, visto el 20/12).** Paso 3 con 48 BIEN · 2 DUDOSA · 0 MAL de 50 frases (7/11). Falta prenderla (`LENGUAJE_NATURAL=1`) y la prueba de Franco. El paso 4 va en dos partes (ADR-0012, ampliación del 17/12): la parte 1 (agenda, saldos, balances, `deshacer`) está en código y tests, sin probar en Fly; la parte 2 (preguntas libres) está decidida y sin empezar. Plan: `docs/PLAN-LENGUAJE-NATURAL.md`.
 - **Backup externo:** corre solo, diario 09:00 (última copia verificada el 3/11; token de la app vigente hasta el **27/9/2027**, `estado_backup.ps1` avisa 30 días antes).
 - **Suite:** 1338 passed en local, 0 skipped (18/12). **Regla del RUNBOOK: antes de un deploy, local tiene que dar 0 skipped.**
 
@@ -21,15 +21,14 @@
 
 | Tarea | Estado | Autor | Desde |
 |---|---|---|---|
-| **Deploy de `main`** (ADR-0013 + 20 mejoras del 17/12 + arreglos `e4f72f5`) | 🟡 Pusheado; Franco lo está desplegando. Confirmar versión y `/_stcore/health` | Franco | 2026-12-17 |
-| **Fase E — prender lenguaje natural** | 🟡 Código listo; falta el secret en Fly y la prueba de Franco (ver «Próximo paso») | Claude (Sonnet 5.5) / Franco | 2026-11-03 |
+| **Fase E — lenguaje natural** | 🟡 Prendido en producción (`LENGUAJE_NATURAL=1`); falta la prueba formal de las preguntas libres (punto 7 de «Próximo paso») | Claude / Franco | 2026-11-03 |
 
 ## ⏭️ Próximo paso concreto
 
-1. **Deploy (Franco, en curso):** backup de la base primero, después el deploy. Verificar `fly status`, `/_stcore/health` y `/api/health`.
+1. **Deploy:** ✅ v69 (20/12/2026). **Ojo:** `fly deploy` sube la carpeta local, con lo que no está commiteado: las preguntas libres (`consultas.py`, del 18/12) ya estaban en producción antes de commitearse el 20/12. Commitear antes de desplegar.
 2. **Pasada visual (Franco), después del deploy** — los tests no cubren esto: login en tablet; semáforo de Mensual en el celular; dos gastos seguidos con las píldoras, uno con «nueva categoría» (comprobar que el motivo se conserva y que «nueva categoría» no se arrastra). En Mensual, poner en 0 la previsión de $1 de Inversiones.
-3. **Secretario para la familiar (ADR-0013):** los pasos de `docs/SUMAR-UNA-PERSONA.md` (código de invitación, ella crea su cuenta, su número en el panel de Meta con el 9, `vincular_whatsapp.py vincular <usuario> <número>`, ella escribe *hola*).
-4. **Fase E — prender el lenguaje natural:**
+3. **Secretario para la familiar (ADR-0013):** ✅ **hecho el 20/12/2026.** Agustina (usuario `Gugui`, espacio 4) vinculada y verificada en producción. El panel nuevo de Meta guardó su celular **con el 15** y rechazaba `54…`/`549…` (131030): `whatsapp_meta.formatos_envio` prueba también ese formato (`b316cec`, desplegado). Para sumar a alguien más: `docs/SUMAR-UNA-PERSONA.md`.
+4. **Fase E — el lenguaje natural (ya prendido el 20/12; estos pasos quedan de referencia):**
    1. *(Recomendado)* Re-correr `scripts/probar_lenguaje.py` en Fly con el código desplegado: la última corrida limpia fue el **7/11** y desde entonces cambió la conciliación (arreglos del 19/11 y del 4/12). Meta: cero MAL.
    2. `fly secrets set LENGUAJE_NATURAL=1 -a superapp-finanzas` (reinicia la app).
    3. Confirmar en `fly logs -a superapp-finanzas`: debe decir **«Lenguaje natural: ENCENDIDO (modelo gemini-3.5-flash-lite)»**. Si dice APAGADO, el motivo está en la misma línea.
@@ -38,7 +37,7 @@
    - Límites del plan gratis (verificados el 4/11): 15 pedidos por minuto, 500 por día; pasado eso Gemini responde 429 y el Secretario lo dice.
 5. **Fix de «el lunes» (17/12):** la prueba en Fly del set viejo dio 49 BIEN · 1 MAL («el lunes» → 12/12, sábado). Corregido en código: el código resuelve los días de la semana, no Gemini (gastos, eventos, tareas, `#N fecha`). Se verifica en la próxima corrida, con el deploy.
 6. **Fase E, paso 4, parte 1 (agenda, saldos, balances, `deshacer`):** ✅ **CERRADA el 18/12/2026, en producción** (release v67, `1f2875e`, hashes de los archivos verificados contra la máquina). Prueba contra la imagen de producción, sin copias, en dos tandas: **67 BIEN · 2 DUDOSA · 0 MAL · 0 FALLA de 69** (tanda 1: 34/1/0; tanda 2: 33/1/0). Las DUDOSA no cargan nada mal: el título «Cumpleaños de mi vieja» y la compra de dólares que el control del signo descarta. Para repetir la prueba: `--desde 1 --hasta 35` y `--desde 36 --hasta 69` con un ping a `/_stcore/health` cada 25 s (una corrida larga la corta Fly: `docs/RUNBOOK.md`).
-7. **Fase E, paso 4, parte 2 (preguntas libres):** 🟡 **diseño escrito el 18/12** en `docs/PLAN-LENGUAJE-NATURAL.md` (consulta cerrada, validación, respuesta, bordes, 28 frases de prueba). **Falta la revisión de Franco** (seis decisiones abiertas al final del diseño) antes de escribir código.
+7. **Fase E, paso 4, parte 2 (preguntas libres):** 🟡 **en producción (v69) y prendida, commiteada el 20/12** (`places/finanzas/core/consultas.py`, decisiones de Franco del 18/12 aplicadas). **Falta la prueba formal contra Gemini**: `scripts/probar_lenguaje.py` con el escenario `consultas` (28 preguntas) en Fly. Meta: cero MAL. Solo lee la base: una pregunta mal entendida da una cifra equivocada, no carga nada. A Agustina no le llega (su modo básico no usa Gemini).
 
 **Pendientes menores** (sin apuro; detalle en `MEJORAS.md`): retirar `radar-financiero` de Fly (Franco) · vaciar la Papelera (los dos `.tar.gz` del 18/8) · dominio propio (estético) · bajar la memoria de Fly ahora que no hay cartera (`test_scripts_backup` la fija en 1 GB) · migrar a pandas 3 (tarea deliberada) · medir en Fly un arranque en frío y un click (`scripts/perf/`) · desde la PC, ArgentinaDatos respondió 403 al pedir el dólar (el 4/12).
 
