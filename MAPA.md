@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-18 17:14 UTC · 144 archivos · 32,773 LOC -->
+<!-- 2026-12-20 23:23 UTC · 146 archivos · 34,747 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-17 ec12ad0 docs: diseÃ±o de la parte 2 del paso 4 (preguntas libres por consulta cerrada), a revisiÃ³n de Franco · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-18 67ad26d docs: decisiones de Franco sobre las preguntas libres (Fase E, paso 4, parte 2) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -153,12 +153,12 @@ Rama `main` — ultimo commit: 2026-12-17 ec12ad0 docs: diseÃ±o de la parte 2 
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 50 | 11,831 | ok |
-| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 23 | 8,871 | ok |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 51 | 12,441 | **vencida** |
+| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 24 | 9,906 | **vencida** |
+| `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,336 | **vencida** |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 2,196 | ok |
-| `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,102 | ok |
 | `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 7 | 2,052 | ok |
-| `core\api/` | API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla). | 9 | 1,909 | ok |
+| `core\api/` | API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla). | 9 | 2,004 | ok |
 | `scripts\perf/` | Herramientas de la auditoría de rendimiento (21–26/10/2026): base sintética, medición de backend (AppTest), del navegador (Chrome por CDP), del arranque en frío, y pruebas en el runtime real. Corren en la PC de Franco, contra la app local: no tocan producción ni la base real. Resultados en `docs/perf/`. | 9 | 1,056 | ok |
 | `core\theme/` | Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semántica + template Plotly unificado, ajustes responsive y logo. | 5 | 756 | ok |
 | `core\auth/` | Autenticación compartida: usuarios con bcrypt, pantalla de login/signup y tokens de sesión firmados. (Los contextvars de usuario/workspace viven en `core/context.py`.) | 4 | 425 | ok |
@@ -192,23 +192,23 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 |---|---:|---:|---|
 | `core\db.py` | 1492 | 53 | `_migrate`, `es_tabla_faltante`, `get_db_path`, `connect` |
 | `core\context.py` | 132 | 35 | `set_current_user_id`, `get_current_user_id`, `require_current_user_id`, `set_current_workspace_id` |
-| `places\finanzas\core\transactions.py` | 313 | 22 | `_uid`, `_es_familiar`, `_asegurar_motivo`, `insert_transaction` |
-| `core\workspaces.py` | 261 | 22 | `_hash_code`, `_uid`, `get_personal_workspace_id`, `ensure_personal_workspace` |
-| `places\finanzas\core\comandos.py` | 1687 | 21 | `Respuesta`, `Gasto`, `EntradaInvalida`, `ahora_ar` |
-| `places\finanzas\core\__init__.py` | 5 | 21 | — |
-| `places\finanzas\core\metrics.py` | 365 | 20 | `_uid`, `anios_con_datos`, `filtrar_anio`, `load_transactions` |
+| `places\finanzas\core\comandos.py` | 1692 | 23 | `Respuesta`, `Gasto`, `EntradaInvalida`, `ahora_ar` |
+| `places\finanzas\core\transactions.py` | 313 | 23 | `_uid`, `_es_familiar`, `_asegurar_motivo`, `insert_transaction` |
+| `core\workspaces.py` | 261 | 23 | `_hash_code`, `_uid`, `get_personal_workspace_id`, `ensure_personal_workspace` |
+| `places\finanzas\core\metrics.py` | 365 | 22 | `_uid`, `anios_con_datos`, `filtrar_anio`, `load_transactions` |
+| `places\finanzas\core\__init__.py` | 5 | 22 | — |
 | `core\__init__.py` | 5 | 19 | — |
 | `core\api\__init__.py` | 6 | 12 | — |
 | `places\finanzas\core\ingest.py` | 381 | 10 | `ImportResult`, `_importe`, `_read_csv_rows`, `import_diario` |
-| `places\finanzas\core\categorizer.py` | 158 | 8 | `categoria_de`, `efective_grupo`, `grupos_efectivos`, `motivos_sin_categorizar` |
-| `core\api\gemini.py` | 203 | 7 | `GeminiNoDisponible`, `_motivo`, `Traduccion`, `ClienteGemini` |
+| `places\finanzas\core\categorizer.py` | 158 | 9 | `categoria_de`, `efective_grupo`, `grupos_efectivos`, `motivos_sin_categorizar` |
+| `core\api\gemini.py` | 269 | 8 | `_texto`, `GeminiNoDisponible`, `_motivo`, `Traduccion` |
 
 ## Flujo interno
 
-- `tests/` → `places\finanzas\core/` (70)
-- `tests/` → `core/` (63)
-- `tests/` → `core\api/` (25)
-- `places\finanzas\core/` → `core/` (22)
+- `tests/` → `places\finanzas\core/` (75)
+- `tests/` → `core/` (64)
+- `tests/` → `core\api/` (26)
+- `places\finanzas\core/` → `core/` (23)
 - `places\finanzas\views/` → `places\finanzas\helpers/` (15)
 - `places\finanzas\views/` → `places\finanzas\core/` (13)
 - `places\finanzas\views/` → `core/` (11)
@@ -216,13 +216,13 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `scripts\perf/` → `core/` (8)
 - `./` → `core\api/` (5)
 - `./` → `core/` (5)
-- `scripts/` → `places\finanzas\core/` (5)
+- `scripts/` → `core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (92 commits)
+- `.mapa/mapa.json` + `MAPA.md` (93 commits)
 - `.mapa/mapa.json` + `ESTADO.md` (59 commits)
 - `ESTADO.md` + `MAPA.md` (59 commits)
 - `EN-HUMANO.md` + `ESTADO.md` (47 commits)
@@ -265,3 +265,7 @@ Segun el historial de git. Si vas a cambiar uno, mira el otro.
 - `SIGNUP_CODE` — `core\auth\login.py`
 - `SUPERAPP_API_TOKEN` — `core\api\servidor.py`
 - `SUPERAPP_DEFAULT_USER` — `core\api\vinculos.py`, `scripts\vincular_whatsapp.py`
+
+## Frescura
+
+- Bitacoras vencidas: `places\finanzas\core/`, `scripts/`, `tests/`

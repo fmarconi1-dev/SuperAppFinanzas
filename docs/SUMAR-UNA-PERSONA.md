@@ -98,4 +98,7 @@ fly secrets unset SIGNUP_CODE -a superapp-finanzas
 - **Sacarle el WhatsApp:** `vincular_whatsapp.py desvincular ana`. Su cuenta y sus datos en la web quedan.
 - **Sus categorías:** las que crea por WhatsApp quedan como Gasto Variable (o Ingreso, si llevaban `+`). Las cambia en la web, en Finanzas → Configuración.
 - **Privacidad:** sus gastos están en tu base, en su propio espacio. Vos no los ves en tu app, pero como administrador de la base podrías verlos.
+- **Si el bot recibe pero no le contesta** (en `fly logs`, `131030 … not in allowed list`):
+  - Primero mirá el panel. Si al elegirla como destinatario dice «Ingresa un número de teléfono del destinatario válido», la verificación con el código no terminó: volvé a hacerla.
+  - Si el panel la da por buena y Meta igual rechaza, es el formato. El panel nuevo guarda los celulares argentinos con el 15 (`54 11 15 …`), y desde el 20/12/2026 el bot también prueba ese formato.
 - **Tope de Meta:** el número de prueba acepta pocos números en su lista (el panel muestra el tope; suele ser 5). Vos ya ocupás uno.

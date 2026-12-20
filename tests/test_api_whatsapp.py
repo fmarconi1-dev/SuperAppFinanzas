@@ -39,6 +39,14 @@ CFG = wa.ConfigWhatsApp(
 
 # ------------------------------------------------------------------ canal
 
+@pytest.fixture(autouse=True)
+def _sin_formatos_recordados():
+    """El formato que anduvo se recuerda por número: cada test arranca de cero."""
+    wa._FORMATO_QUE_ANDUVO.clear()
+    yield
+    wa._FORMATO_QUE_ANDUVO.clear()
+
+
 def test_canonico_saca_el_9_de_los_celulares_argentinos():
     assert wa.canonico("+54 9 11 0000-1111") == "541100001111"
     assert wa.canonico("541100001111") == "541100001111"
@@ -130,7 +138,28 @@ def test_si_ningun_formato_sirve_dice_que_revisar(monkeypatch):
     monkeypatch.setattr(wa, "_post_mensaje", falso)
     with pytest.raises(wa.CanalNoDisponible, match="CON el 9"):
         wa.enviar_texto(CFG, NUMERO, "hola")
-    assert llamados == ["541100001111", "5491100001111"]
+    assert llamados == ["541100001111", "5491100001111",
+                        "54111500001111", "54110150001111", "54110015001111"]
+
+
+def test_con_el_panel_nuevo_de_meta_anda_con_el_15(monkeypatch):
+    """Producción, 20/12/2026: el panel guardó el celular de Agustina como
+    54 11 15 6259-1100 y rechazaba 54… y 549… con 131030."""
+    llamados = []
+
+    def falso(cfg, numero, cuerpo):
+        llamados.append(numero)
+        if numero != "54111562591100":
+            raise wa.CanalNoDisponible("no en la lista", wa.NO_AUTORIZADO)
+        return {"messages": [{"id": "w"}]}
+
+    monkeypatch.setattr(wa, "_post_mensaje", falso)
+    assert wa.enviar_texto(CFG, "5491162591100", "hola") == ["w"]
+    assert llamados == ["541162591100", "5491162591100", "54111562591100"]
+    # El segundo mensaje va directo al formato que anduvo.
+    llamados.clear()
+    assert wa.enviar_texto(CFG, "5491162591100", "otro") == ["w"]
+    assert llamados == ["54111562591100"]
 
 
 def test_un_numero_no_argentino_se_manda_tal_cual(monkeypatch):

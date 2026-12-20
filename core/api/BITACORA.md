@@ -1,6 +1,6 @@
 # core/api/
 
-<!-- huella: 1fdbf2e65898 -->
+<!-- huella: 68960f011fb4 -->
 
 Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webhook de WhatsApp firmado por Meta, dedupe y cola de trabajo, más el canal de Meta (único módulo que le habla).
 
@@ -28,7 +28,7 @@ Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webh
 - **`gemini.py` hace dos cosas con el mismo pedido** (`_generar`): leer fotos (`extraer_filas`) y traducir mensajes (`traducir`, Fase E). La salida siempre es JSON con esquema cerrado; un `tipo` que no está en el esquema es `GeminiNoDisponible`, nunca "no entendí".
 - **`core/` no importa `places/`.** La lógica de los comandos llega inyectada (`procesar`) desde `api.py`. Así el canal es intercambiable (plan B: Telegram) y no se arma un ciclo.
 - **Costo cero (candado 2):** solo se manda `"type": "text"`. Un test falla si la palabra de las plantillas aparece en estos archivos.
-- **Números argentinos:** **Dos formatos, cada uno en su lugar (comprobado en producción el 15/10/2026):** en la **lista del panel** el celular argentino va **con el 9** (`549…`; sin el 9, Meta acepta los envíos y no los entrega); los mensajes entrantes traen el `from` **con el 9**; y para **mandar**, Meta lo quiere **sin el 9** (`54…`): a `549…` responde 131030 aunque la lista esté bien. Por eso `enviar_texto` manda primero en forma canónica (sin el 9) y, solo ante un 131030, reintenta con el 9; el remitente se compara también en forma canónica. Ojo con la tentación de "responder al `from` tal cual": eso fue el 131030 del primer mensaje real.
+- **Números argentinos:** **Dos formatos, cada uno en su lugar (comprobado en producción el 15/10/2026):** en la **lista del panel** el celular argentino va **con el 9** (`549…`; sin el 9, Meta acepta los envíos y no los entrega); los mensajes entrantes traen el `from` **con el 9**; y para **mandar**, Meta lo quiere **sin el 9** (`54…`): a `549…` responde 131030 aunque la lista esté bien. Por eso `enviar_texto` manda primero en forma canónica (sin el 9) y, solo ante un 131030, reintenta con el 9; el remitente se compara también en forma canónica. Ojo con la tentación de "responder al `from` tal cual": eso fue el 131030 del primer mensaje real. **Y el 15 (20/12/2026):** el panel nuevo de Meta guardó el celular de Agustina como `54 11 15 6259-1100` (su ejemplo manda a `54111562591100`) y rechazaba `54…` y `549…` con 131030, aunque el panel la mostraba verificada. `formatos_envio` prueba después con el 15 (característica de 2, 3 o 4 cifras) y `_FORMATO_QUE_ANDUVO` recuerda el que sirvió.
 - **Orden del POST:** se lee el cuerpo **antes** de rechazar (si no, en Windows el cliente ve `ConnectionResetError` en vez del 503), se verifica la firma sobre los **bytes crudos**, se registra el wamid, se responde 200 y recién ahí se procesa en el hilo trabajador.
 - **Un solo hilo trabajador** a propósito: un "sí" nunca se adelanta al gasto que confirma, y no compiten dos escrituras. Los contextvars arrancan vacíos en ese hilo: el workspace se fija ahí, y `user_id` viaja explícito.
 - Si procesar falla, `resultado='error'` + aviso a Franco. El dedupe no puede convertir un fallo en silencio.
@@ -48,6 +48,8 @@ Resumen: API HTTP stdlib de la SuperApp (Fase A, ADR-0008): servidor con el webh
 - Los estados `failed` que manda Meta se loguean con el código: ahí aparecería tarde un 131042 (pago) o un 131047 (ventana cerrada).
 
 ## Estado
+
+- **20/12/2026:** el bot no le contestaba a Agustina (131030 con `54…` y `549…`): el panel nuevo de Meta guarda los celulares argentinos con el 15. `formatos_envio` suma esos formatos. Test: `test_con_el_panel_nuevo_de_meta_anda_con_el_15`.
 
 - **14/12/2026 (ADR-0013, sin desplegar):** otros números en modo básico. `vinculos.py` (tabla `whatsapp_vinculos`, M26), `servidor.recibir` decide por remitente, `_Trabajo` lleva `workspace_id` y `duenio`, `procesar_basico` inyectado desde `api.py`, política de privacidad "personal y familiar". Tests: `tests/test_secretario_basico.py`.
 

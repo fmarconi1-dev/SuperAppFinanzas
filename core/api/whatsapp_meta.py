@@ -22,6 +22,11 @@ formatos y cada uno va en un lugar distinto:
 Por eso se manda primero en forma canónica (sin el 9) y, solo si Meta
 responde 131030, se reintenta con el 9; queda en el log. El remitente se
 compara con el autorizado también en forma canónica.
+
+**El 15 (20/12/2026):** el panel nuevo de Meta guarda un celular argentino
+recién agregado **con el 15** (``54 11 15 …``), y a esa lista no le sirven
+``54…`` ni ``549…``. Si los dos dan 131030, se prueba con el 15
+(`formatos_envio`), y el formato que anduvo se recuerda por número.
 """
 
 from __future__ import annotations
@@ -303,10 +308,31 @@ def _post_mensaje(cfg: ConfigWhatsApp, numero: str, cuerpo: str) -> dict:
 
 def formatos_envio(numero: str) -> list[str]:
     """Formatos a probar al mandar: el canónico (sin el 9) primero, después
-    el original. Si son iguales, uno solo."""
+    el original y, para un celular argentino, **con el 15**.
+
+    El 15 (comprobado en producción el 20/12/2026, ADR-0013): el panel nuevo
+    de Meta guarda un celular argentino recién agregado como ``54 11 15
+    6259-1100`` (su propio ejemplo manda a ``54111562591100``), y a esa lista
+    no le sirven ni ``54…`` ni ``549…``: 131030 con los dos. El de Franco,
+    agregado el 15/10, quedó sin el 15. Como la característica puede tener 2,
+    3 o 4 cifras (11, 351, 2965), se prueban las tres, de la más común a la
+    menos; un 131030 no se cobra. Si el número no es un celular argentino,
+    los formatos son los de siempre.
+    """
     d = digitos(numero)
     c = canonico(d)
-    return [c] if c == d else [c, d]
+    formatos = [c] if c == d else [c, d]
+    if d.startswith("549") and len(d) == 13:
+        resto = d[3:]
+        formatos += ["54" + resto[:n] + "15" + resto[n:] for n in (2, 3, 4)]
+    if ultimo := _FORMATO_QUE_ANDUVO.get(c):
+        formatos = [ultimo] + [f for f in formatos if f != ultimo]
+    return formatos
+
+
+#: El formato con que Meta aceptó cada número la última vez (clave: canónico).
+#: Así no se repiten los 131030 en cada mensaje; se pierde al reiniciar.
+_FORMATO_QUE_ANDUVO: dict[str, str] = {}
 
 
 def enviar_texto(cfg: ConfigWhatsApp, numero: str, texto: str) -> list[str]:
@@ -331,5 +357,8 @@ def enviar_texto(cfg: ConfigWhatsApp, numero: str, texto: str) -> list[str]:
                     e.codigo,
                 ) from None
             ids.extend(m.get("id", "") for m in r.get("messages") or [])
+            if i:
+                log.info("Meta aceptó %s en el formato %s", formatos[0], destino)
+            _FORMATO_QUE_ANDUVO[canonico(numero)] = destino
             break
     return ids
