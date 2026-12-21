@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-21 14:03 UTC · 146 archivos · 34,838 LOC -->
+<!-- 2026-12-21 14:14 UTC · 146 archivos · 34,838 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-21 1cba998 fix: sin perÃ­odo dicho, el de Gemini no cuenta (preguntas libres, Fase E paso 4 parte 2) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-21 5cd29ea fix: lo nombrado con Â«en â€¦Â» que la consulta no usa se repregunta (preguntas libres) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -214,24 +214,24 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `places\finanzas\views/` → `core/` (11)
 - `places\finanzas\core/` → `core\api/` (8)
 - `scripts\perf/` → `core/` (8)
-- `./` → `core/` (5)
 - `./` → `core\api/` (5)
+- `./` → `core/` (5)
 - `scripts/` → `core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (98 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (61 commits)
-- `ESTADO.md` + `MAPA.md` (61 commits)
-- `EN-HUMANO.md` + `ESTADO.md` (49 commits)
+- `.mapa/mapa.json` + `MAPA.md` (99 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (62 commits)
+- `ESTADO.md` + `MAPA.md` (62 commits)
+- `EN-HUMANO.md` + `ESTADO.md` (50 commits)
 - `BITACORA.md` + `ESTADO.md` (37 commits)
-- `.mapa/mapa.json` + `tests/BITACORA.md` (31 commits)
-- `MAPA.md` + `tests/BITACORA.md` (31 commits)
+- `.mapa/mapa.json` + `tests/BITACORA.md` (32 commits)
+- `MAPA.md` + `tests/BITACORA.md` (32 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
 - `BITACORA.md` + `EN-HUMANO.md` (25 commits)
-- `ESTADO.md` + `ROADMAP.md` (24 commits)
+- `.mapa/mapa.json` + `places/finanzas/core/BITACORA.md` (24 commits)
 
 ## Fuentes externas
 
