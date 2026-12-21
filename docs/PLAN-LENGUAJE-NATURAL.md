@@ -59,7 +59,9 @@ Una fase a la vez: el alcance es "todo", pero sale en pasos, cada uno desplegabl
 
 - `evento:`/`tarea:` en lenguaje natural («agendame dentista el viernes a las 15», «recordame llamar al contador»), `fima … efectivo …`, la lista de balances, `deshacer`.
 
-### Parte 2 — preguntas libres 🟡 (diseño aprobado por Franco el 18/12/2026; en código y tests, **sin probar contra Gemini**)
+### Parte 2 — preguntas libres 🟡 (diseño aprobado por Franco el 18/12/2026; en producción desde v69; probada contra Gemini el 21/12: 0 MAL; falta desplegar el arreglo del 21/12)
+
+> **Corridas en Fly (21/12/2026, `--paso4b`, las 28 preguntas en dos tandas con ping al health):** contra la imagen de producción (v70, igual a `ad34d57`): **25 BIEN · 3 DUDOSA · 0 MAL**. Dos DUDOSA eran «¿cuánto gasté en súper?» y «…en Starbucks?»: sin período en el mensaje, Gemini puso uno igual y el código preguntaba «¿de qué período?» en vez de aplicar la decisión 1. Arreglado (`consultas._RE_TIEMPO`: si el mensaje no tiene ninguna pista de cuándo, el período de Gemini no cuenta y va el mes en curso, aclarado). **Con el arreglo (copia en `/tmp/ov`, sin desplegar): 27 BIEN · 1 DUDOSA · 0 MAL.** La DUDOSA que quedó cambia de corrida a corrida (Gemini mandó «nafta» como subcategoría y el código la frenó: pregunta, no da una cifra equivocada).
 
 > Decisiones ya tomadas (ADR-0012, ampliación del 17/12, puntos 7 y 8): Gemini traduce la pregunta a una **consulta cerrada**; el **código calcula** la cifra y escribe la respuesta (Gemini nunca redacta números); las preguntas **corren sin *sí*** (no escriben); lo que escribe sigue pidiendo el *sí*; alcance completo (categoría, período, comparaciones). Lo de abajo es el **cómo**; las seis decisiones de Franco del 18/12 están en el punto 11 (ADR-0012, punto 9).
 

@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: 7994613a0790 -->
+<!-- huella: c083d0bee86b -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
@@ -124,3 +124,5 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 - ⚠️ **Los días de la semana los resuelve el código, no Gemini** (Fly, 17/12/2026): «pagué el seguro del auto 60 mil el lunes» → `12/12` (un sábado; el lunes era el 14). `lenguaje._con_dias_de_la_semana` corre antes de `clasificar`: si el mensaje nombra un día de la semana y la fecha de la orden (gasto, `evento:`/`tarea:` o `#N fecha`) no es ese día ni una fecha que el mensaje diga (hoy, ayer, DD/MM…), la reemplaza por la que corresponde (`fecha_del_dia`: un gasto mira para atrás —nunca hoy—; un evento, para adelante, hoy incluido). Con varios días y una fecha dudosa, descarta. «Próximo / que viene» no se toca. Las correcciones a una propuesta (`4 auto`) se saltean.
 
 - ⚠️ **Lo que Gemini no sabe hacer solo, en código** (Fase E paso 4, pruebas en Fly del 17/12/2026): `lenguaje._corregida` encadena `_con_la_gramatica` («mostrame todos los balances» → `balances todas`, y `balances todas` sin pedir «todas» → `balances`; «el 1, el 3 y el 7» → `balances 1 3 7`; `fima efectivo N` → `efectivo N`), `_con_dias_de_la_semana` (ahora también arregla una fecha que el bot rechaza, p. ej. `17/10/2026` ya pasada, y la **fecha inventada** de un gasto: `_fecha_inventada`, «ayer» sin que el mensaje lo diga → hoy), `_sin_horas_inventadas` (un evento solo lleva las horas que el mensaje dijo: la de inicio inventada descarta, la de fin se saca) y `_sin_fecha_como_monto` (`25/12, Pagar seguro` es la cuenta 25 ÷ 12, no una tarea: se descarta). Cada una corrige o descarta; nada carga sin el *sí*.
+
+- ⚠️ **Sin período dicho, el de Gemini no cuenta** (Fly, 21/12/2026): «¿cuánto gasté en súper?» llegaba con un período inventado y `consultas.validar` preguntaba «¿de qué período?». Si el mensaje no tiene ninguna pista de cuándo (`_RE_TIEMPO`), va el mes en curso, aclarado (decisión 1). Si la tiene y el período no sale de ella, se sigue preguntando.

@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-20 23:45 UTC · 146 archivos · 34,753 LOC -->
+<!-- 2026-12-21 13:17 UTC · 146 archivos · 34,776 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-20 575a92d docs: pedido para restaurar el formato del briefing matutino de Gemini (9/12) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-20 4bd63f6 docs: Agustina andando, deploy v69 y lenguaje natural prendido (20/12) · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -153,8 +153,8 @@ Rama `main` — ultimo commit: 2026-12-20 575a92d docs: pedido para restaurar el
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 51 | 12,447 | ok |
-| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 24 | 9,906 | ok |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 51 | 12,459 | ok |
+| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 24 | 9,917 | ok |
 | `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,336 | ok |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 2,196 | ok |
 | `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 7 | 2,052 | ok |
@@ -222,10 +222,10 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (96 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (59 commits)
-- `ESTADO.md` + `MAPA.md` (59 commits)
-- `EN-HUMANO.md` + `ESTADO.md` (47 commits)
+- `.mapa/mapa.json` + `MAPA.md` (97 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (60 commits)
+- `ESTADO.md` + `MAPA.md` (60 commits)
+- `EN-HUMANO.md` + `ESTADO.md` (48 commits)
 - `BITACORA.md` + `ESTADO.md` (37 commits)
 - `.mapa/mapa.json` + `tests/BITACORA.md` (30 commits)
 - `MAPA.md` + `tests/BITACORA.md` (30 commits)

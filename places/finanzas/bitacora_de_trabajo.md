@@ -198,3 +198,8 @@
 ## 2026-12-20 — Agustina, en marcha
 
 - **Qué:** se vinculó el WhatsApp de Agustina (`Gugui`). El bot recibía sus mensajes pero Meta rechazaba las respuestas (131030): el panel nuevo guardó su celular con el 15. `whatsapp_meta.formatos_envio` prueba ese formato (`b316cec`). Desplegado y verificado: le contesta, y su «2500, pilates» + «No» no dejó nada cargado ni en su espacio ni en el de Franco.
+
+## 2026-12-21 — Preguntas libres, probadas contra Gemini
+
+- **Qué:** `probar_lenguaje.py --paso4b` (28 preguntas) en Fly, en dos tandas con ping al health. Contra la imagen de producción (v70, igual a `ad34d57`): 25 BIEN · 3 DUDOSA · 0 MAL. Dos DUDOSA («¿cuánto gasté en súper?», «…en Starbucks?»): sin período en el mensaje, Gemini mandaba uno igual y `validar` preguntaba «¿de qué período?» en vez de aplicar la decisión 1. Arreglo: `consultas._RE_TIEMPO`; si el mensaje no tiene ninguna pista de cuándo, el período de Gemini no cuenta y va el mes en curso, aclarado. Con el arreglo (copia en `/tmp/ov`): 27 BIEN · 1 DUDOSA · 0 MAL (la DUDOSA varía entre corridas: «nafta» como subcategoría, frenada).
+- **Estado:** ✅ 0 MAL; arreglo commiteado, falta push y deploy (Franco).

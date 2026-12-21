@@ -496,6 +496,13 @@ _PALABRAS_MEDIDA = {
 }
 _RE_SALDOS = re.compile(r"\b(saldo|banco|caja|fima|efectivo|tengo)\b")
 _RE_GASTO = re.compile(r"\b(gast|pag[uoée]|compr|carg|consum)")
+#: Alguna pista de cuándo en el mensaje: si la hay y el período de Gemini no sale de ella,
+#: se pregunta; si no hay ninguna, va el mes en curso (decisión 1).
+_RE_TIEMPO = re.compile(
+    r"\d|\b(hoy|ayer|anoche|manana|semanas?|mes|meses|mensual\w*|ano|anos|anio|anios|anual\w*|"
+    r"dias?|diari\w*|pasad[oa]s?|anterior\w*|ultim[oa]s?|desde|hasta|siempre|historic\w*|"
+    r"nunca|todo|toda|total|fin de semana|feriado|vacaciones|navidad|fiestas|verano|invierno|"
+    r"otono|primavera|trimestre|semestre|quincena|setiembre|" + "|".join(_MESES) + r")\b")
 
 
 def validar(crudo: Any, *, mensaje: str, hoy: date,
@@ -585,6 +592,10 @@ def validar(crudo: Any, *, mensaje: str, hoy: date,
                      for k, v in _objeto(crudo.get("periodo"), "período").items()}
     if sobran := set(periodo_crudo) - {"tipo", "mes", "anio", "dias", "desde", "hasta"}:
         raise ConsultaInvalida(f"El período vino con campos que no conozco ({', '.join(sorted(sobran))}).")
+    if not _periodo_dicho(periodo_crudo, dicho, hoy) and not _RE_TIEMPO.search(t_mensaje):
+        # Franco no dijo cuándo y Gemini puso un período igual («¿cuánto gasté en súper?»
+        # salió con un período inventado): decisión 1, el mes en curso, aclarado.
+        periodo_crudo = {}
     if not _periodo_dicho(periodo_crudo, dicho, hoy):
         raise ConsultaInvalida("No me quedó claro de qué período. Decime cuándo: este mes, el "
                                "pasado, un mes («en octubre»), un año, los últimos días…")

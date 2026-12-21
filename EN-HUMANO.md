@@ -9,6 +9,16 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 ---
 
+## 21 de diciembre de 2026 — Las preguntas libres pasaron la prueba
+
+**Qué se hizo.** Se le hicieron al Secretario de verdad (con Gemini, en el servidor) las 28 preguntas de prueba: «¿cuánto gasté en octubre?», «top 3 de gastos del mes pasado», «¿gasté más en salidas o en compras?», etc. Ninguna dio una cifra equivocada. Había un detalle: si preguntabas «¿cuánto gasté en súper?» sin decir cuándo, a veces te preguntaba «¿de qué período?» en vez de tomar este mes, como decidiste. Eso quedó arreglado: ahora contesta el mes en curso y lo aclara en la primera línea.
+
+**Para qué te sirve.** Podés preguntarle cosas de tus gastos con tus palabras y te contesta con las mismas cuentas del tablero. Si no entiende, pregunta; no inventa.
+
+**Qué sigue.** Que subas el arreglo (`git push` y `fly deploy`).
+
+---
+
 ## 20 de diciembre de 2026 — Agustina ya tiene su Secretario
 
 **Qué se hizo.** Agustina creó su cuenta, se sumó su número en el panel de Meta y se vinculó a su cuenta. Al principio el Secretario recibía sus mensajes pero no le podía contestar: Meta había guardado su número con el 15 adelante (como se marca un celular desde un fijo) y no aceptaba las otras formas de escribirlo. Ahora el Secretario prueba también esa forma, y le contesta.

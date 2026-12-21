@@ -207,7 +207,7 @@ def test_el_mismo_periodo_del_anio_anterior_con_bisiesto():
     ({"medida": "gasto", "filtro": {"grupo": "Gasto Fijo"}}, "cuánto gasté", "gastos fijos"),
     ({"medida": "gasto", "filtro": {"categorias": ["Haberes SBT"]}}, "cuánto gasté en haberes sbt", "es Ingreso"),
     ({"medida": "resultado", "filtro": {"categorias": ["Compras"]}}, "resultado de compras", "no lo puedo filtrar"),
-    ({"medida": "gasto", "periodo": {"tipo": "anio_actual"}}, "cuánto gasté", "de qué período"),
+    ({"medida": "gasto", "periodo": {"tipo": "anio_actual"}}, "cuánto gasté la semana pasada", "de qué período"),
     ({"medida": "gasto", "periodo": {"tipo": "mes", "mes": 9}}, "cuánto gasté en octubre", "de qué período"),
     ({"medida": "gasto", "periodo": {"tipo": "rango", "desde": "2026-11-02", "hasta": "2026-11-16"}},
      "cuánto gasté del 1 al 15 de noviembre", "no las dijiste así"),
@@ -221,6 +221,18 @@ def test_lo_que_no_se_contesta_se_dice_sin_cifras(db, crudo, mensaje, dice):  # 
         _validar(crudo, mensaje, db)
     assert dice in str(e.value)
     assert "$" not in str(e.value)
+
+
+@pytest.mark.parametrize("periodo", [{"tipo": "anio_actual"}, {"tipo": "todo"},
+                                     {"tipo": "mes_anterior"}, {"tipo": "ultimos_dias", "dias": 30}])
+def test_sin_periodo_dicho_el_de_gemini_no_cuenta(db, periodo):  # noqa: F811
+    """«¿cuánto gasté en súper?» llegó de Gemini con un período: Franco no dijo cuándo,
+    así que va el mes en curso, aclarado (decisión 1), en vez de preguntar (paso4b, 21/12)."""
+    for mensaje, crudo in (("cuánto gasté en súper", {"filtro": {"categorias": ["Compras"]}}),
+                           ("cuánto gasté en starbucks", {"filtro": {"texto": "starbucks"}})):
+        c = _validar({"medida": "gasto", "periodo": periodo, **crudo}, mensaje, db)
+        assert not c.periodo.dicho
+        assert (c.periodo.desde, c.periodo.hasta) == (HOY.replace(day=1), HOY)
 
 
 def test_lo_que_dijo_franco_valida(db):  # noqa: F811

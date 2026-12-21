@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: 92f0855e20c0 -->
+<!-- huella: 90333a585bae -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 
@@ -87,3 +87,5 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 - Días de la semana (17/12/2026): `test_lenguaje_natural.py` cubre `fecha_del_dia`, `_con_dias_de_la_semana` (gastos, agenda, `#N fecha`) y dos de punta a punta; `test_probar_lenguaje.py` el caso «el lunes» de Fly.
 
 - Pruebas del paso 4 en Fly (17/12/2026): `test_lenguaje_natural.py` parametriza `_corregida` (balances, saldos, horas inventadas, fecha como monto, fecha inventada, días de la semana) y `test_probar_lenguaje.py` cubre `--desde/--hasta` y que el script entero corre sin caerse.
+
+- Preguntas libres (21/12/2026): `test_consultas.test_sin_periodo_dicho_el_de_gemini_no_cuenta` (período inventado sin pista de cuándo → mes en curso); el caso «de qué período» ahora usa un mensaje con pista («la semana pasada»).
