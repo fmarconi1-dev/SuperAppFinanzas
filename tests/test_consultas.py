@@ -235,6 +235,32 @@ def test_sin_periodo_dicho_el_de_gemini_no_cuenta(db, periodo):  # noqa: F811
         assert (c.periodo.desde, c.periodo.hasta) == (HOY.replace(day=1), HOY)
 
 
+@pytest.mark.parametrize("crudo,mensaje", [
+    ({"medida": "gasto"}, "cuánto gasté en comida"),                    # Fly v71, 21/12
+    ({"medida": "gasto", "periodo": {"tipo": "mes_actual"}}, "cuánto gasté en el gimnasio este mes"),
+    ({"medida": "gasto", "filtro": {"categorias": ["Salidas"]}}, "cuánto gasté en salidas y en comida"),
+])
+def test_lo_nombrado_que_la_consulta_no_usa_se_repregunta(db, crudo, mensaje):  # noqa: F811
+    with pytest.raises(cq.ConsultaInvalida) as e:
+        _validar(crudo, mensaje, db)
+    assert "No sé qué es" in str(e.value) and "$" not in str(e.value)
+
+
+@pytest.mark.parametrize("crudo,mensaje", [
+    ({"medida": "gasto", "periodo": {"tipo": "mes", "mes": 10}}, "cuánto gasté en octubre"),
+    ({"medida": "inversion", "periodo": {"tipo": "anio", "anio": 2026}}, "cuánto invertí en 2026"),
+    ({"medida": "gasto", "desglose": {"por": "categoria"}}, "en qué gasto más"),
+    ({"medida": "gasto", "filtro": {"grupo": "Gasto Fijo"}}, "cuánto gasté en gastos fijos este mes"),
+    ({"medida": "gasto", "filtro": {"texto": "gimnasio"}}, "cuánto gasté en el gimnasio"),
+    ({"medida": "gasto", "filtro": {"categorias": ["Compras"]}}, "cuánto gasté en el súper este mes"),
+    ({"medida": "gasto", "filtro": {"categorias": ["Salidas"]},
+      "comparar": {"con": "otra_categoria", "categorias": ["Compras"]}},
+     "gasté más en salidas o en compras este mes"),
+])
+def test_lo_nombrado_que_la_consulta_usa_pasa(db, crudo, mensaje):  # noqa: F811
+    _validar(crudo, mensaje, db)
+
+
 def test_lo_que_dijo_franco_valida(db):  # noqa: F811
     c = _validar({"medida": "gasto", "filtro": {"categorias": ["Compras"]}}, "cuánto gasté en súper", db)
     assert c.categorias == ("Compras",) and not c.periodo.dicho

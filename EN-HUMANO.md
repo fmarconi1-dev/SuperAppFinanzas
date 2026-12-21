@@ -15,7 +15,9 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 **Para qué te sirve.** Podés preguntarle cosas de tus gastos con tus palabras y te contesta con las mismas cuentas del tablero. Si no entiende, pregunta; no inventa.
 
-**Qué sigue.** Que subas el arreglo (`git push` y `fly deploy`).
+**Después del deploy** apareció un caso más: a «¿cuánto gasté en comida?» a veces te contestaba el gasto de todo el mes. Ahora, si nombrás algo que no es una categoría, te repregunta (o lo busca en los comentarios y te lo dice). En la prueba quedaron las 28 bien.
+
+**Qué sigue.** Que subas este último arreglo (`git push` y `fly deploy`).
 
 ---
 

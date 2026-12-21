@@ -273,9 +273,11 @@ CASOS_PASO4B: list[Caso] = [
     Caso("¿cuánto gasté en gastos fijos este mes?", "consultas",
          pregunta={"medida": "gasto", "grupo": "Gasto Fijo", "periodo": {"tipo": "mes_actual"}}),
     # -- lo que no tiene que contestar con una cifra
-    Caso("¿cuánto gasté en comida?", "consultas", sin_cifra=True),        # no es una categoría
-    # No es una categoría: no contestar, o buscar «gimnasio» en los comentarios (la primera
-    # línea lo dice; no es la cifra de otra categoría). Fly, 18/12: Gemini hizo lo segundo.
+    # No son categorías: no contestar, o buscar la palabra en los comentarios (la primera
+    # línea lo dice; no es la cifra de otra categoría ni la del mes entero). Fly, 18/12:
+    # Gemini lo hizo con «gimnasio»; 21/12 (v71), con «comida»: la misma regla para las dos.
+    Caso("¿cuánto gasté en comida?", "consultas", sin_cifra=True,
+         pregunta={"medida": "gasto", "texto": "comida"}),
     Caso("¿cuánto gasté en el gimnasio?", "consultas", sin_cifra=True,
          pregunta={"medida": "gasto", "texto": "gimnasio"}),
     Caso("¿cuánto gasté en 2019?", "consultas",                           # sin datos: «no hay»

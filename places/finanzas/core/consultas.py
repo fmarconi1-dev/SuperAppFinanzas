@@ -505,6 +505,35 @@ _RE_TIEMPO = re.compile(
     r"otono|primavera|trimestre|semestre|quincena|setiembre|" + "|".join(_MESES) + r")\b")
 
 
+#: «en comida», «en el gimnasio»: lo que Franco nombró después de «en». Fly, 21/12/2026
+#: (v71): a «¿cuánto gasté en comida?» Gemini a veces no mandó ningún filtro y salió el
+#: gasto total del mes. Una palabra nombrada que la consulta no usa se repregunta.
+_RE_EN = re.compile(r"\ben (?:el |la |los |las |lo de |mi |mis )?([a-z]+)")
+_NO_SON_NOMBRES = {"que", "cual", "cuales", "total", "general", "promedio", "este", "esta",
+                   "estos", "estas", "ese", "esa", "esos", "esas", "cada", "otro", "otra"}
+
+
+def _palabra_sin_usar(t_mensaje: str, cats: tuple[str, ...], grupo: Optional[str],
+                      sub: Optional[str], texto: Optional[str],
+                      pistas: dict[str, set[str]]) -> Optional[str]:
+    """La primera palabra que Franco nombró con «en …» y la consulta no usa (ni como
+    categoría, ni grupo, ni subcategoría, ni texto a buscar), o None. Las fechas
+    («en octubre», «en 2026»), «en qué» y la medida («en gastos fijos») no cuentan."""
+    for w in _RE_EN.findall(t_mensaje):
+        if (w in _NO_SON_NOMBRES or _RE_TIEMPO.search(w) or _RE_GASTO.match(w)
+                or any(re.search(p, w) for p in _PALABRAS_GRUPO.values())
+                or any(re.search(p, w) for p in _PALABRAS_MEDIDA.values())):
+            continue
+        if texto is not None and (w in texto or texto in w):
+            continue
+        if sub is not None and any(_parecen(s, w) for s in _palabras(normalizar(sub))):
+            continue
+        if any(_nombrada(c, w, pistas) for c in cats):
+            continue
+        return w
+    return None
+
+
 def validar(crudo: Any, *, mensaje: str, hoy: date,
             categorias: dict[str, tuple[Optional[str], Optional[str]]],
             pistas: Optional[dict[str, set[str]]] = None, charla: str = "",
@@ -652,6 +681,11 @@ def validar(crudo: Any, *, mensaje: str, hoy: date,
             por = None
     if medida == "resultado" and agregacion not in ("total", "promedio_mensual"):
         raise ConsultaInvalida("Del resultado te puedo dar el total o el promedio por mes.")
+
+    if (suelta := _palabra_sin_usar(t_mensaje, cats + otras, grupo, sub, texto, pistas)) is not None:
+        raise ConsultaInvalida(f"No sé qué es «{suelta}»: no tengo una categoría con ese nombre. "
+                               "Decime la categoría con su nombre (por ejemplo: «¿cuánto gasté "
+                               "en Salidas?»).")
 
     return Consulta(medida=medida, agregacion=agregacion, periodo=periodo, categorias=cats,
                     grupo=grupo, subcategoria=sub, texto=texto, comparar=con,
