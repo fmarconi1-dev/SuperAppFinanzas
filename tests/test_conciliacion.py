@@ -8,6 +8,7 @@ inventados; el corte es el 17/10/2026, como en producción.
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -519,6 +520,15 @@ def test_una_sexta_transferencia_ya_no_es_devolucion(db):
     assert r.texto.count("devolución de Compras") == 5 and "¿categoría?" in r.texto
 
 
+def test_un_ingreso_con_cuenta_no_recibe_devoluciones(db):
+    """«750000-742000» en Haberes SBT es un ingreso neto, no un gasto compartido (22/12/2026)."""
+    r = _p(db, "20/10, +750000-742000, haberes sbt", cuando=datetime(2026, 10, 20, 12, tzinfo=ZONA))
+    assert r.resultado == "cargado"
+    r = _mandar(db, _extracto([("21/10/2026", TERCEROS, 83332)]))
+    assert "devolución de Haberes SBT" not in r.texto
+    assert "*Faltan*" in r.texto
+
+
 def test_el_bruto_se_empareja_con_la_fila_del_banco(db):
     _p(db, "20/10, 60000/3, salidas", cuando=datetime(2026, 10, 20, 12, tzinfo=ZONA))
     r = _mandar(db, _extracto([("21/10/2026", COMPRA.format("PARRILLA INVENTADA"), -60000)]))
@@ -877,3 +887,59 @@ def test_un_sobrante_que_es_un_pago_del_banco_ya_cargado_no_cuenta_como_efectivo
     assert _q(db, "SELECT rol FROM emparejamientos WHERE transaccion_id = ?", cargado) == [("banco",)]
     contar, marcar, _ = saldos._efectivo_a_contar(db, 1, date(2026, 10, 17), None, date(2026, 11, 1))
     assert cargado not in marcar and all(c["id"] != cargado for c in contar)
+
+
+# ---------------------------------------------------------------- filas repetidas (M27)
+
+#: Una ida y vuelta doble en el día: las filas 1 y 3 (y la 2 y 4) comparten fecha,
+#: monto y saldo. Caso real del 14/12/2026 (transferencia, FIMA, FIMA, extracción).
+IDA_Y_VUELTA = [("21/10/2026", TERCEROS, 1000), ("21/10/2026", FIMA, -1000),
+                ("21/10/2026", "RESCATE FIMA\nFIMA PREMIUM CLASE A", 1000),
+                ("21/10/2026", COMPRA.format("FERRETERIA INVENTADA"), -1000)]
+
+
+def _cargar_extracto(db, movimientos):
+    r = _mandar(db, _extracto(movimientos))
+    assert r.resultado == "pendiente", r.texto
+    faltan = [it["n"] for it in _propuesta(db)["items"] if it["clase"] == "falta"]
+    r = _p(db, ", ".join(f"{n} compras" for n in faltan) + ", ok" if faltan else "ok")
+    assert r.resultado == "lote", r.texto
+
+
+def _propuesta(db):
+    return json.loads(db.execute(
+        "SELECT propuesta FROM lotes WHERE estado = 'propuesto'").fetchone()[0])
+
+
+def _filas_banco(db):
+    return _q(db, "SELECT monto, saldo, repeticion FROM banco_filas ORDER BY orden")
+
+
+def test_dos_filas_iguales_en_el_dia_se_cargan_y_no_se_duplican(db):
+    _cargar_extracto(db, IDA_Y_VUELTA)
+    assert [f[2] for f in _filas_banco(db)] == [0, 0, 1, 1]
+    assert "Ya tenía todo" in _mandar(db, _extracto(IDA_Y_VUELTA)).texto
+
+
+def test_sin_las_gemelas_guardadas_un_dia_posterior_solo_propone_lo_nuevo(db):
+    """Producción el 22/12: las dos primeras del 14/12 no se guardaron."""
+    despues = [("22/10/2026", COMPRA.format("VERDULERIA INVENTADA"), -500)]
+    _cargar_extracto(db, IDA_Y_VUELTA + despues)
+    db.execute("DELETE FROM banco_filas WHERE fecha = '2026-10-21' "
+               "AND tratamiento != 'fima'")
+    assert "Ya tenía todo" in _mandar(db, _extracto(IDA_Y_VUELTA + despues)).texto
+    nuevo = [("23/10/2026", COMPRA.format("PANADERIA INVENTADA"), -300)]
+    r = _mandar(db, _extracto(IDA_Y_VUELTA + despues + nuevo))
+    assert [f["monto"] for f in _propuesta(db)["filas"]] == [-30000], r.texto
+
+
+def test_un_extracto_cortado_a_mitad_del_dia_suma_la_repetida(db):
+    _cargar_extracto(db, IDA_Y_VUELTA[:2])
+    _cargar_extracto(db, IDA_Y_VUELTA)
+    assert [f[2] for f in _filas_banco(db)] == [0, 0, 1, 1]
+
+
+def test_deshacer_un_extracto_con_filas_repetidas(db):
+    _cargar_extracto(db, IDA_Y_VUELTA)
+    _p(db, "deshacer")
+    assert _filas_banco(db) == []

@@ -75,6 +75,10 @@
 - **Por qué:** una familiar de Franco va a tener su propio Secretario de gastos dentro del sistema de Franco, sin cruzarse con lo de él.
 - **Estado:** 🟡 en `main`, sin desplegar. Suite: 1200 passed.
 
+## 22/12/2026 — M27, `banco_filas` con `repeticion`
+
+Rehace la tabla (cambia el `UNIQUE`), así que corre en `_migrar_banco_filas`, fuera de `_migrate` y con las claves foráneas apagadas: si no, el `DROP` borra los `emparejamientos`. Test: `tests/test_migracion_banco_filas.py`.
+
 ## 17/12/2026 — `core/formato.py`
 `fmt_pct` y `_es_ar` (formato numérico argentino) se movieron de `places/finanzas/helpers/_format.py` a `core/formato.py`, para que Inicio no importe helpers de Finanzas. `_format.py` los re-exporta. En el mismo ajuste: `buscar_movimientos` escapa `%`, `_` y `\` del texto buscado (`LIKE … ESCAPE`), y `_semaforo.GRUPO_TOTAL_GASTOS` nombra el grupo representante de la fila TOTAL GASTOS.
 

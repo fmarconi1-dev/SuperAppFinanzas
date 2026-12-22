@@ -17,6 +17,8 @@
 - **Backup externo:** corre solo, diario 09:00 (última copia verificada el 3/11; token de la app vigente hasta el **27/9/2027**, `estado_backup.ps1` avisa 30 días antes).
 - **Suite:** 1438 passed en local, 0 skipped (21/12). **Regla del RUNBOOK: antes de un deploy, local tiene que dar 0 skipped.**
 
+- **22/12, sin commitear ni desplegar:** arreglo en la conciliación (un ingreso con cuenta ya no recibe devoluciones, `conciliacion._devoluciones`). Falta commit y deploy. **Cargado en producción el 22/12** el extracto hasta el 22/12 (21 cargados, caja $147.857,87). **Saldos cerrados el 22/12** con OK de Franco: FIMA $776.133,72 (+$38.150,09), efectivo $15.300 y ajuste de $73.255,25; la app queda en $939.291,59. Arreglada también la carga con filas iguales (M27, suite 1444 passed). ⚠️ **El próximo deploy rehace la tabla `banco_filas`: correr `scripts/backup_remoto.ps1` justo antes.**
+
 ## 🔵 Tarea en curso
 
 | Tarea | Estado | Autor | Desde |

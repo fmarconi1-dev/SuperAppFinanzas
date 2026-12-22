@@ -114,6 +114,73 @@ _USER_SCOPED_TABLES = ("transacciones", "categorias", "presupuesto", "configurac
 _NIVEL_REPARACIONES = 1
 
 
+#: `repeticion` es 0 salvo en las filas que comparten fecha, monto y saldo (una ida
+#: y vuelta del mismo importe en el día, caso real del 14/12/2026).
+_SQL_BANCO_FILAS = """
+    CREATE TABLE {nombre} (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        workspace_id  INTEGER NOT NULL,
+        orden         INTEGER NOT NULL,
+        fecha         TEXT NOT NULL,
+        monto         INTEGER NOT NULL,
+        saldo         INTEGER NOT NULL,
+        tipo          TEXT NOT NULL,
+        comercio      TEXT,
+        cotizacion    REAL,
+        tratamiento   TEXT NOT NULL,
+        estado        TEXT NOT NULL,
+        repeticion    INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (workspace_id, fecha, monto, saldo, repeticion)
+    )
+"""
+
+
+def _sin_repeticion(conn: sqlite3.Connection) -> bool:
+    columnas = [r["name"] for r in conn.execute("PRAGMA table_info(banco_filas)")]
+    return bool(columnas) and "repeticion" not in columnas
+
+
+def _migrar_banco_filas(conn: sqlite3.Connection) -> None:
+    """M27: cambia el `UNIQUE` de `banco_filas`. SQLite obliga a rehacer la tabla.
+
+    **Las claves foráneas van apagadas**: con ellas prendidas, el `DROP` borra en
+    cascada todos los `emparejamientos`. Y el `PRAGMA` no hace nada dentro de una
+    transacción, así que se apagan antes del `BEGIN` (por eso no está en `_migrate`).
+    """
+    if not _sin_repeticion(conn):
+        return
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        if conn.execute("PRAGMA foreign_keys").fetchone()[0]:
+            raise RuntimeError("M27: no pude apagar las claves foráneas; no toco banco_filas")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            if _sin_repeticion(conn):    # la app y la API pueden arrancar a la vez
+                # El contador de ids se conserva: `lote_operaciones` guarda ids y
+                # repartir de nuevo uno borrado rompería `deshacer`.
+                seq = conn.execute(
+                    "SELECT seq FROM sqlite_sequence WHERE name = 'banco_filas'").fetchone()
+                conn.execute(_SQL_BANCO_FILAS.format(nombre="banco_filas_nueva"))
+                columnas = ("id, workspace_id, orden, fecha, monto, saldo, tipo, comercio, "
+                            "cotizacion, tratamiento, estado")
+                conn.execute(f"INSERT INTO banco_filas_nueva ({columnas}) "
+                             f"SELECT {columnas} FROM banco_filas")
+                conn.execute("DROP TABLE banco_filas")
+                conn.execute("ALTER TABLE banco_filas_nueva RENAME TO banco_filas")
+                if seq:
+                    conn.execute("DELETE FROM sqlite_sequence WHERE name = 'banco_filas'")
+                    conn.execute("INSERT INTO sqlite_sequence (name, seq) VALUES "
+                                 "('banco_filas', ?)", (seq[0],))
+                if conn.execute("PRAGMA foreign_key_check(emparejamientos)").fetchall():
+                    raise RuntimeError("M27: quedaron emparejamientos sin su fila del banco")
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+
+
 def _migrate(conn: sqlite3.Connection) -> None:
     """Migraciones idempotentes. Se corren después de crear el schema base.
 
@@ -145,6 +212,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
                     ordenar en un B-tree temporal en cada lectura.
       M26           números de WhatsApp vinculados a otros usuarios (modo
                     básico, ADR-0013).
+      M27           `banco_filas` admite filas iguales (`repeticion`). Rehace la
+                    tabla, así que corre aparte: `_migrar_banco_filas`.
 
     "Única" = reparación de datos que corre una sola vez por base, marcada con
     `PRAGMA user_version` (ver `_NIVEL_REPARACIONES`).
@@ -1078,25 +1147,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
         # ============================================================
         # `banco_filas`: cada movimiento de la caja de ahorro importado, en
         # **centavos**. La identidad (fecha + monto + saldo parcial) hace que
-        # reimportar el mismo archivo no duplique nada; `orden` sigue la
+        # reimportar el mismo archivo no duplique nada (`repeticion` distingue
+        # las filas iguales del mismo día, M27); `orden` sigue la
         # cadena de saldos (sirve para ver si el extracto siguiente empalma).
         # Nunca se guardan CUIT, CBU ni números de cuenta: solo tipo y comercio.
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS banco_filas (
-                id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                workspace_id  INTEGER NOT NULL,
-                orden         INTEGER NOT NULL,
-                fecha         TEXT NOT NULL,
-                monto         INTEGER NOT NULL,
-                saldo         INTEGER NOT NULL,
-                tipo          TEXT NOT NULL,
-                comercio      TEXT,
-                cotizacion    REAL,
-                tratamiento   TEXT NOT NULL,
-                estado        TEXT NOT NULL,
-                UNIQUE (workspace_id, fecha, monto, saldo)
-            )
-        """)
+        cur.execute(_SQL_BANCO_FILAS.format(nombre="IF NOT EXISTS banco_filas"))
         # Qué gasto corresponde a qué fila (o qué se decidió de un gasto que no
         # está en el banco). Las FK borran el vínculo si se borra el gasto o la
         # fila, así que borrar un gasto desde la app nunca se traba.
@@ -1356,6 +1411,7 @@ def init_db(db_path: Optional[Path] = None) -> None:
     with connect(db_path) as conn:
         conn.executescript(SCHEMA)
         _migrate(conn)
+        _migrar_banco_filas(conn)
 
 
 def _resolve_user_id(user_id: Optional[int]) -> int:

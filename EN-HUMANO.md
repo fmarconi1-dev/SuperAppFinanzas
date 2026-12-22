@@ -9,6 +9,26 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 ---
 
+## 22 de diciembre de 2026 — Dos movimientos iguales ya no traban el extracto
+
+**Qué se hizo.** Si el mismo importe entraba y salía dos veces en un día, la carga del extracto fallaba. Ahora el Secretario guarda los dos.
+
+**Para qué te sirve.** Podés mandar el extracto por WhatsApp sin que se trabe.
+
+**Qué sigue.** Hacer un backup y subirlo al servidor (deploy): este cambio reacomoda una parte de la base.
+
+---
+
+## 22 de diciembre de 2026 — Arreglo en la conciliación
+
+**Qué se hizo.** Cuando cargabas los haberes como una resta (750000-742000), el Secretario creía que era un gasto compartido y tomaba plata que te entraba como si te lo estuvieran devolviendo. Ya no.
+
+**Para qué te sirve.** Los reintegros y las transferencias que recibís aparecen para que digas qué son, en vez de perderse.
+
+**Qué sigue.** Falta que lo subas al servidor (deploy).
+
+---
+
 ## 21 de diciembre de 2026 — Las preguntas libres pasaron la prueba
 
 **Qué se hizo.** Se le hicieron al Secretario de verdad (con Gemini, en el servidor) las 28 preguntas de prueba: «¿cuánto gasté en octubre?», «top 3 de gastos del mes pasado», «¿gasté más en salidas o en compras?», etc. Ninguna dio una cifra equivocada. Había un detalle: si preguntabas «¿cuánto gasté en súper?» sin decir cuándo, a veces te preguntaba «¿de qué período?» en vez de tomar este mes, como decidiste. Eso quedó arreglado: ahora contesta el mes en curso y lo aclara en la primera línea.

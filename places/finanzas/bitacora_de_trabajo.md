@@ -12,6 +12,14 @@
 
 ## Registro
 
+## 2026-12-22 — Conciliación: un ingreso con cuenta no recibe devoluciones
+
+Visto al conciliar el extracto real del 22/12. Arreglo en `core/conciliacion._devoluciones` y test en `tests/test_conciliacion.py`. Sin desplegar.
+
+## 2026-12-22 — El extracto admite filas iguales en el día
+
+`core/db.py` M27 rehace `banco_filas` (FK apagadas, ids y contador conservados). Ensayada sobre copia de producción. Sin desplegar.
+
 ## 2026-07-10 — Migración desde Mis-Finanzas-App (Fase 1)
 - **Autor:** Claude (Fable 5), con Franco.
 - **Qué:** Código migrado al monorepo: lógica de negocio en `core/` (budget, categorias, categorizer, diario, export, ingest, metrics, parsers, transactions), vistas en `views/` (dashboard, transacciones, diario, mensual, onboarding, configuracion), helpers propios en `helpers/` (_format, _html, _tour). Auth/db/theme subieron a `core/` del monorepo. Imports re-cableados (core.X → places.finanzas.core.X, ui.views → places.finanzas.views).

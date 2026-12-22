@@ -1,6 +1,6 @@
 # core/
 
-<!-- huella: 6986a82d6e69 -->
+<!-- huella: e8c5f3a0dd0a -->
 
 Resumen: Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias.
 

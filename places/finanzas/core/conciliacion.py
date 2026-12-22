@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import itertools
 import sqlite3
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Optional
@@ -480,7 +481,11 @@ def _sumas(filas: list[FilaBanco], debitos: list[int],
 
 def _devoluciones(conn: sqlite3.Connection, wid: int, filas: list[FilaBanco],
                   libres: list[int], desde: date, hasta: date) -> dict[int, int]:
-    """{fila: gasto} para los créditos que devuelven parte de un gasto con bruto."""
+    """{fila: gasto} para los créditos que devuelven parte de un gasto con bruto.
+
+    Solo gastos (`pasivos > 0`): un ingreso con cuenta (`750000-742000` en Haberes)
+    también tiene bruto mayor que sus pasivos, que son 0, y no le devuelven nada.
+    """
     gastos = conn.execute(
         """
         SELECT t.id, t.fecha, t.pasivos, gc.bruto,
@@ -489,6 +494,7 @@ def _devoluciones(conn: sqlite3.Connection, wid: int, filas: list[FilaBanco],
                          WHERE e.transaccion_id = t.id AND e.rol = 'devolucion'), 0) AS devuelto
         FROM transacciones t JOIN gasto_cuentas gc ON gc.transaccion_id = t.id
         WHERE t.workspace_id = ? AND t.fecha BETWEEN ? AND ? AND gc.bruto > t.pasivos
+          AND t.pasivos > 0
         ORDER BY t.fecha, t.id
         """,
         ((wid), (desde - timedelta(days=DIAS_DEVOLUCION)).isoformat(), hasta.isoformat()),
@@ -544,16 +550,37 @@ def _categoria_propuesta(conn: sqlite3.Connection, wid: int, f: FilaBanco, trata
     return None, None
 
 
+def _filas_nuevas(conn: sqlite3.Connection, wid: int, extracto: Extracto, desde_corte: date,
+                  ultima: Optional[dict]) -> list[FilaBanco]:
+    """Las filas del extracto, desde el corte, que todavía no están guardadas.
+
+    Una fila se reconoce por (fecha, monto, saldo), y una ida y vuelta del mismo
+    importe repite las tres. Antes del día de la última guardada, una clave ya
+    vista es conocida sin contar (la cadena ya pasó por ahí; el 14/12/2026 se
+    guardó una sola de cada par). **En ese día** se cuentan: si el extracto trae
+    más que las guardadas, las últimas son nuevas (se bajó a mitad del día).
+    """
+    guardadas = Counter((r["fecha"], r["monto"], r["saldo"]) for r in conn.execute(
+        "SELECT fecha, monto, saldo FROM banco_filas WHERE workspace_id = ?", (wid,)))
+    ultimo_dia = ultima["fecha"] if ultima else ""
+    vistas: Counter = Counter()
+    nuevas = []
+    for f in extracto.filas:
+        clave = (f.fecha.isoformat(), f.monto, f.saldo)
+        vistas[clave] += 1
+        conocida = guardadas[clave] and (clave[0] < ultimo_dia or vistas[clave] <= guardadas[clave])
+        if f.fecha >= desde_corte and not conocida:
+            nuevas.append(f)
+    return nuevas
+
+
 def proponer_extracto(
     conn: sqlite3.Connection, extracto: Extracto, *, user_id: int, wid: int, ahora: datetime,
 ) -> dict:
     """Arma la propuesta del extracto. `ConciliacionInvalida` si no se puede."""
     desde_corte = corte(conn, user_id, wid)
     ultima = _ultima_fila(conn, wid)
-    conocidas = {(r["fecha"], r["monto"], r["saldo"]) for r in conn.execute(
-        "SELECT fecha, monto, saldo FROM banco_filas WHERE workspace_id = ?", (wid,))}
-    nuevas = [f for f in extracto.filas if f.fecha >= desde_corte
-              and (f.fecha.isoformat(), f.monto, f.saldo) not in conocidas]
+    nuevas = _filas_nuevas(conn, wid, extracto, desde_corte, ultima)
 
     ancla_nueva = None
     if ultima is None:
@@ -1306,12 +1333,19 @@ def aplicar(conn: sqlite3.Connection, lote_id: int, prop: dict, *, user_id: int,
         ops.append(Insertar("saldos_declarados", {
             "workspace_id": wid, "parte": "caja", "fecha": prop["ancla"]["fecha"],
             "monto": prop["ancla"]["saldo"], "declarado_en": creado}))
+    # Se cuenta acá y no se guarda en la propuesta: sirve también para una pendiente
+    # armada antes de M27.
+    repetidas = Counter((r["fecha"], r["monto"], r["saldo"]) for r in conn.execute(
+        "SELECT fecha, monto, saldo FROM banco_filas WHERE workspace_id = ?", (wid,)))
     for i, f in enumerate(filas):
+        clave = (f["fecha"], f["monto"], f["saldo"])
         ops.append(Insertar("banco_filas", {
+            "repeticion": repetidas[clave],
             "workspace_id": wid, "orden": prop["orden_inicial"] + i, "fecha": f["fecha"],
             "monto": f["monto"], "saldo": f["saldo"], "tipo": f["tipo"], "comercio": f["comercio"],
             "cotizacion": f["cotizacion"], "tratamiento": f["tratamiento"],
             "estado": estado_de.get(i, "cargada")}, clave=f"f{i}"))
+        repetidas[clave] += 1
 
     for cid in prop.get("anteriores", []):
         ops.append(Insertar("emparejamientos", {

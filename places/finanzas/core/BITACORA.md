@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: b22ecb01f6dd -->
+<!-- huella: 6fcf5a573035 -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
@@ -113,6 +113,8 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 - **16/10/2026 (Fase B):** `briefing.py` nuevo, puro: `componer` valida tipo y texto y lo devuelve **tal cual**. Primero le sumaba un bloque de finanzas al de la mañana; Franco lo sacó el mismo día: *"El briefing es una cosa, mis finanzas son otra"*. `comandos.totales_mes` quedó extraído de `resumen_mes` (lo usa `resumen`). La SuperApp **no** genera ni valida datos de mercado: eso es de Gemini.
 - **15/10/2026 (Fase A, sin desplegar):** `comandos.py` nuevo, puro y sin red: carga de gastos/ingresos por WhatsApp, categorías con "¿quisiste decir?" (prefijo único o difflib ≥ 0,75) y confirmación con vencimiento a los 10 min, `resumen` con la fórmula del dashboard (+ renglón "Sin categorizar"), `deshacer` (solo lo de WhatsApp, 24 h) y `ayuda`. Tests: `tests/test_comandos_whatsapp.py`.
 - **2026-12-15 (Claude, Sonnet 5.5):** `diario.libro_diario(desde=, hasta=)`: rango de fechas (el saldo sigue arrastrando toda la historia). `metrics`: `compute_kpis` suma `ingreso_genuino` (= ingreso − desahorro; `ingreso_anual` no cambia) y `gasto_por_categoria(incluir_inversion=)`. `transactions`: `buscar_movimientos(texto, motivos, desde, hasta)` y `montos_frecuentes_por_motivo` descarta montos con centavos.
+- **2026-12-22 (M27):** filas iguales (fecha, monto, saldo): `banco_filas.repeticion` y `conciliacion._filas_nuevas`, que cuenta repetidas solo en el día de la última fila guardada.
+- **2026-12-22:** `conciliacion._devoluciones` solo busca devoluciones en **gastos** (`pasivos > 0`). Un ingreso con cuenta (`750000-742000` en Haberes SBT) se llevaba reintegros y transferencias ajenas como «devolución de Haberes SBT» y no se cargaban.
 
 
 ## Proximo paso
