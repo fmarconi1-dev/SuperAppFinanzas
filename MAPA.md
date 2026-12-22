@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-22 17:55 UTC · 147 archivos · 35,050 LOC -->
+<!-- 2026-12-22 17:56 UTC · 147 archivos · 35,050 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-21 2a9220a docs: controles de lo cargado, el aviso de aumento desde el 5% (decisiÃ³n de Franco, 21/12) · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-22 7928c51 fix: conciliaciÃ³n con filas repetidas y devoluciones solo sobre gastos · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -153,7 +153,7 @@ Rama `main` — ultimo commit: 2026-12-21 2a9220a docs: controles de lo cargado,
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 52 | 12,607 | **vencida** |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 52 | 12,607 | ok |
 | `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 24 | 9,985 | ok |
 | `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,338 | ok |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 2,196 | ok |
@@ -216,22 +216,22 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `scripts\perf/` → `core/` (8)
 - `./` → `core\api/` (5)
 - `./` → `core/` (5)
-- `scripts/` → `places\finanzas\core/` (5)
+- `scripts/` → `core/` (5)
 
 ## Se tocan juntos
 
 Segun el historial de git. Si vas a cambiar uno, mira el otro.
 
-- `.mapa/mapa.json` + `MAPA.md` (101 commits)
-- `.mapa/mapa.json` + `ESTADO.md` (63 commits)
-- `ESTADO.md` + `MAPA.md` (63 commits)
-- `EN-HUMANO.md` + `ESTADO.md` (51 commits)
+- `.mapa/mapa.json` + `MAPA.md` (102 commits)
+- `.mapa/mapa.json` + `ESTADO.md` (64 commits)
+- `ESTADO.md` + `MAPA.md` (64 commits)
+- `EN-HUMANO.md` + `ESTADO.md` (52 commits)
 - `BITACORA.md` + `ESTADO.md` (37 commits)
 - `.mapa/mapa.json` + `tests/BITACORA.md` (32 commits)
 - `MAPA.md` + `tests/BITACORA.md` (32 commits)
 - `EN-HUMANO.md` + `places/inversiones/cartera/bitacora_de_trabajo.md` (26 commits)
-- `BITACORA.md` + `EN-HUMANO.md` (25 commits)
-- `ESTADO.md` + `places/finanzas/bitacora_de_trabajo.md` (24 commits)
+- `.mapa/mapa.json` + `places/finanzas/core/BITACORA.md` (25 commits)
+- `ESTADO.md` + `places/finanzas/bitacora_de_trabajo.md` (25 commits)
 
 ## Fuentes externas
 
@@ -265,7 +265,3 @@ Segun el historial de git. Si vas a cambiar uno, mira el otro.
 - `SIGNUP_CODE` — `core\auth\login.py`
 - `SUPERAPP_API_TOKEN` — `core\api\servidor.py`
 - `SUPERAPP_DEFAULT_USER` — `core\api\vinculos.py`, `scripts\vincular_whatsapp.py`
-
-## Frescura
-
-- Bitacoras vencidas: `tests/`
