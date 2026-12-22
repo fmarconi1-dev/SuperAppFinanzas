@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: 1b553e228bcf -->
+<!-- huella: 8e03d73c4063 -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
@@ -132,3 +132,4 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 
 - ⚠️ **Lo nombrado con «en …» se usa o se repregunta** (Fly v71, 21/12/2026): a «¿cuánto gasté en comida?» Gemini a veces no mandó filtro y salió el gasto total del mes. `consultas._palabra_sin_usar`: si la palabra después de «en» no es fecha, «qué», medida ni grupo, y la consulta no la usa como categoría (nombre o pista), subcategoría ni texto, `ConsultaInvalida`.
 - **2026-12-22 (`controles.py`):** solo lee `banco_filas` y `resumenes`, no `transacciones` (sin comercio, los viajes iguales daban decenas de falsos avisos). Trampas: una compra en cuotas repite fecha y monto en cada resumen (se compara dentro del mismo resumen y cuota); los consumos en dólares tienen `pesos = 0`; IVA/IIBB traen la base entre paréntesis (`concepto` la saca) y siguen al consumo, así que no se avisan.
+- **2026-12-22 (`controles.py`, paso 2):** ahora también lee `transacciones`, pero solo las categorías de Gasto Fijo con un pago por mes. Trampas: comparar pago contra pago y no por mes calendario (Personal cobra cerca del día 1); los dólares, en dólares; el `*` de los comercios varía entre resúmenes (`_sin_signos`); el RG 5617 no suma en el año porque se devuelve.

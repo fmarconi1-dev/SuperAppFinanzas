@@ -9,6 +9,16 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 ---
 
+## 22 de diciembre de 2026 — El Secretario te avisa cuando un servicio aumenta
+
+**Qué se hizo.** *controles* ahora también compara cada servicio con lo que pagabas hace uno y tres meses, y marca con ⚠️ los que subieron 5% o más. Al final suma los intereses y comisiones del año, con los impuestos aparte.
+
+**Para qué te sirve.** Ves los aumentos que pasan de a poco. Con tus datos ya encontró uno: las expensas subieron 8,4% en tres meses.
+
+**Qué sigue.** Subirlo al servidor y probarlo desde el celular.
+
+---
+
 ## 22 de diciembre de 2026 — Retoques en la tablet
 
 **Qué se hizo.** En Diario ya se ven el motivo completo y el comentario, y se fue el porcentaje raro. En Mensual entra la columna «Consumido». Los títulos largos de las tarjetas ya no se cortan. Saqué la previsión de $1 de Inversiones de diciembre.

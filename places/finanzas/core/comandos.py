@@ -92,7 +92,7 @@ AYUDA = (
     "    «¿gasté más este mes que el pasado?» — te digo cómo lo entendí y la cifra\n\n"
     "*Comandos*\n"
     "  • resumen — gastos e ingresos del mes\n"
-    "  • controles — cobros que podrían estar repetidos y cargos del banco\n"
+    "  • controles — cobros repetidos, servicios que aumentaron y cargos del banco\n"
     "  • fima 512.300 efectivo 98.000 — tus saldos, para el ajuste\n"
     "    (el extracto de la caja y el resumen de la tarjeta, mandalos como archivo)\n"
     "  • deshacer — borra lo último que cargaste por acá (si fueron\n"

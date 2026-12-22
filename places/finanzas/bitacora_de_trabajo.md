@@ -12,6 +12,15 @@
 
 ## Registro
 
+## 2026-12-22 — `controles`, paso 2: aumentos y total del año
+
+- **Autor:** Claude (Opus 5.6), con Franco.
+- **Qué:** `core/controles.py` suma dos bloques. **Servicios y suscripciones:** último pago contra el de hace un mes (20 a 45 días) y tres meses (75 a 105), aviso desde el 5 %. **Intereses y comisiones del año:** por fuente, desde el primer dato, con los impuestos aparte.
+- **De dónde salen los servicios:** caja (`PAGO DE SERVICIOS`, `DEB. AUTOM. DE SERV.`), tarjetas (consumos sin cuota con regla `Servicios`, en su moneda) y categorías de Gasto Fijo de un pago por mes desde `transacciones` (hoy, Expensas).
+- **Quedan afuera a propósito:** DEBIN recurrente (sin comercio) y LINK (mezcla Expensas y Salidas).
+- **Probado:** backup del 22/12, solo lectura: un aviso (Expensas +8,4 % en tres meses). Suite de 1484 tests en verde.
+- **Estado:** 🔵 commiteado, sin desplegar.
+
 ## 2026-12-22 — Arreglos visuales de las capturas de Franco (tablet)
 
 - **Autor:** Claude (Opus 5.6), con Franco.

@@ -2,13 +2,13 @@
 
 <!-- GENERADO por indexar.py. No editar: los cambios se pierden. -->
 <!-- La prosa vive en las BITACORA.md de cada carpeta. -->
-<!-- 2026-12-22 18:54 UTC · 149 archivos · 35,534 LOC -->
+<!-- 2026-12-22 19:07 UTC · 149 archivos · 35,836 LOC -->
 
 ## Como usar este archivo
 
 Es el unico archivo del proyecto que hace falta leer para empezar. Para ubicar algo concreto: `python3 .mapa/buscar.py "<termino>"` devuelve archivo y linea sin abrir nada. Recien despues abrir los archivos que salgan, y solo esos.
 
-Rama `main` — ultimo commit: 2026-12-22 8a72f76 feat: controles de lo cargado (paso 1) y arreglos visuales para la tablet · **hay cambios sin commitear**
+Rama `main` — ultimo commit: 2026-12-22 f080d12 feat: controles de lo cargado (paso 1) y arreglos visuales para la tablet · **hay cambios sin commitear**
 
 ## Donde buscar que
 
@@ -154,8 +154,8 @@ Rama `main` — ultimo commit: 2026-12-22 8a72f76 feat: controles de lo cargado 
 
 | Carpeta | Que es | Arch. | LOC | Bitacora |
 |---|---|---:|---:|---|
-| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 53 | 12,832 | ok |
-| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 25 | 10,237 | ok |
+| `tests/` | La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde. | 53 | 12,956 | ok |
+| `places\finanzas\core/` | Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel. | 25 | 10,415 | ok |
 | `scripts/` | Operación y mantenimiento: backups remotos (PowerShell + verificación), reset de contraseñas y el indexador del mapa. | 10 | 2,338 | ok |
 | `places\finanzas\views/` | Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`. | 7 | 2,196 | ok |
 | `core/` | Núcleo compartido: SQLite (schema + migraciones M1–M24 + reparaciones únicas + backups), workspaces del grupo familiar (D2) y su UI. Auth, theme y la API HTTP (`api/`, Fase A) viven en subcarpetas propias. | 7 | 2,108 | ok |
@@ -209,7 +209,7 @@ Ordenados por cuantos otros archivos dependen de ellos. Tocar uno de arriba tien
 - `tests/` → `places\finanzas\core/` (79)
 - `tests/` → `core/` (68)
 - `tests/` → `core\api/` (26)
-- `places\finanzas\core/` → `core/` (23)
+- `places\finanzas\core/` → `core/` (24)
 - `places\finanzas\views/` → `places\finanzas\helpers/` (15)
 - `places\finanzas\views/` → `places\finanzas\core/` (13)
 - `places\finanzas\views/` → `core/` (11)
