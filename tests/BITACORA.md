@@ -1,6 +1,6 @@
 # tests/
 
-<!-- huella: f944403020d3 -->
+<!-- huella: 729b68a571a9 -->
 
 Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código) en carpeta plana: unidad + regresión + oráculos contra los CSV de Franco. Es el gate del repo: nada se cierra sin verde.
 
@@ -91,3 +91,4 @@ Resumen: La suite completa (862 tests al 20/10/2026, Fase D completa en código)
 - Preguntas libres (21/12/2026): `test_consultas.test_sin_periodo_dicho_el_de_gemini_no_cuenta` (período inventado sin pista de cuándo → mes en curso); el caso «de qué período» ahora usa un mensaje con pista («la semana pasada»).
 - 21/12/2026 (bis): `test_lo_nombrado_que_la_consulta_no_usa_se_repregunta` y `test_lo_nombrado_que_la_consulta_usa_pasa` (fechas, «en qué», grupo, texto, pista, comparación no se frenan).
 - **2026-12-22:** `test_migracion_banco_filas.py` (M27) y casos de filas repetidas y de ingreso con cuenta en `test_conciliacion.py`.
+- **2026-12-22:** `test_controles.py`: cobros repetidos (3 días sí, 4 no; cuotas, dólares, viajes, devoluciones), cargos del banco, aislamiento por espacio y que la palabra no toque la propuesta abierta.

@@ -155,6 +155,13 @@ h3 { font-weight: 600; color: #E4E4E7; }
     font-family: 'JetBrains Mono', monospace;
 }
 
+/* Un título largo pasa a otro renglón en vez de cortarse («FONDO DE EMERGENCIA (U…»). */
+[data-testid="stMetricLabel"] * {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+}
+
 [data-testid="stMetricDelta"] {
     font-weight: 500;
     font-size: 0.8rem !important;

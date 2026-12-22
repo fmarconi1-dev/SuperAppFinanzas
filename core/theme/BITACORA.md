@@ -1,6 +1,6 @@
 # core/theme/
 
-<!-- huella: b70bc3d53b4f -->
+<!-- huella: 3daa488e8a00 -->
 
 Resumen: Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semántica + template Plotly unificado, ajustes responsive y logo.
 
@@ -40,3 +40,4 @@ Resumen: Design system "Cosmic Slate": CSS inyectado en Streamlit, paleta semán
 ## Proximo paso
 
 —
+- **2026-12-22:** `_styles.py`: el título de `st.metric` pasa a otro renglón en vez de cortarse con «…».

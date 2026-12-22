@@ -12,6 +12,21 @@
 
 ## Registro
 
+## 2026-12-22 — Arreglos visuales de las capturas de Franco (tablet)
+
+- **Autor:** Claude (Opus 5.6), con Franco.
+- **Qué:** `views/diario.py` (sin «% de los ingresos»; Motivo más ancho; Grupo y Subcategoría al final), `views/mensual.py` (Grupo y Subcategoría al final, así entra «Consumido») y `core/theme/_styles.py` (el título de `st.metric` pasa de renglón en vez de cortarse).
+- **Probado:** app local con base inventada a 834 y 1350 px; suite 1471 passed. Sin desplegar.
+- **Datos:** en producción, previsión de Inversiones de 12/2026 ($1) borrada con `delete_presupuesto`.
+- **CMORRES:** Franco aclaró que no siempre es Salidas. La regla queda como está (Compras; Salidas solo como sugerencia arriba de $100.000).
+
+## 2026-12-22 — `controles`, paso 1: cobros repetidos y cargos del banco
+
+- **Autor:** Claude (Opus 5.6), con Franco.
+- **Qué:** módulo `core/controles.py`, palabra `controles` en el Secretario (solo Franco; en el modo básico no está habilitada) y `tests/test_controles.py`. Sin IA, sin escribir y sin migración.
+- **Probado:** suite 1471 passed; con el backup del 22/12, ningún cobro repetido y ningún cargo raro.
+- **Estado:** sin desplegar. No se tocó el prompt de Gemini: con otras palabras («¿me cobraron algo dos veces?») todavía no se garantiza.
+
 ## 2026-12-22 — Conciliación: un ingreso con cuenta no recibe devoluciones
 
 Visto al conciliar el extracto real del 22/12. Arreglo en `core/conciliacion._devoluciones` y test en `tests/test_conciliacion.py`. Sin desplegar.

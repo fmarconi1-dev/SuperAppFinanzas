@@ -1,6 +1,6 @@
 # places/finanzas/views/
 
-<!-- huella: 9f5c89e3cb7a -->
+<!-- huella: e51457b4f28f -->
 
 Resumen: Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica de negocio vive en `../core/`.
 
@@ -42,3 +42,4 @@ Resumen: Las 5 pestañas de Finanzas + onboarding, en Streamlit puro; la lógica
 —
 
 - Mensual: la fila TOTAL GASTOS usa `sem.GRUPO_TOTAL_GASTOS` en vez de un `"Gasto Fijo"` suelto (17/12/2026).
+- **2026-12-22:** en la tablet entran ~790 px de tabla: en `diario.py` y `mensual.py`, Grupo y Subcategoría van al final. `diario.py` ya no muestra «% de los ingresos».

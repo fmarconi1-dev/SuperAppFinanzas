@@ -47,7 +47,7 @@ from places.finanzas.core.comandos import (
 from places.finanzas.core.transactions import all_motivos
 
 #: Órdenes que solo leen: corren sin pedir el *sí*.
-CONSULTAS = {"resumen", "saldo", "agenda", "semana", "ayuda", "help", "comandos",
+CONSULTAS = {"resumen", "saldo", "controles", "agenda", "semana", "ayuda", "help", "comandos",
              "balances todas", "balances todos"}
 
 _DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")

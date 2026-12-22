@@ -1,6 +1,6 @@
 # places/finanzas/core/
 
-<!-- huella: 6fcf5a573035 -->
+<!-- huella: 1b553e228bcf -->
 
 Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, categorización, KPIs, presupuesto, libro diario, import de CSV y export a Excel.
 
@@ -9,6 +9,7 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 - números del dashboard que no cierran → `metrics.py`
 - un briefing de Gemini que llega distinto de como lo mandó Gemini → `briefing.py` (no le suma nada: los dos tipos salen tal cual)
 - `evento:` / `tarea:` / `agenda`: fechas y horas de agenda, formato de la semana → `agenda.py` (puro). Cómo se rutean y qué se contesta si Google falla → `comandos._comando_agenda`
+- `controles`: cobros repetidos y cargos del banco (qué se avisa y qué no) → `controles.py`
 - un mensaje de WhatsApp que no se cargó, se cargó mal o pidió confirmación → `comandos.py` (parser de montos y fechas, "¿quisiste decir?", `resumen`, `deshacer`)
 - Previsión vs Realidad por mes → `budget.py`
 - categorías, "sin categorizar", mapping Motivo → Grupo/Subcategoría → `categorizer.py`, `categorias.py`
@@ -130,3 +131,4 @@ Resumen: Lógica de negocio de Finanzas, pura y sin Streamlit: transacciones, ca
 - ⚠️ **Sin período dicho, el de Gemini no cuenta** (Fly, 21/12/2026): «¿cuánto gasté en súper?» llegaba con un período inventado y `consultas.validar` preguntaba «¿de qué período?». Si el mensaje no tiene ninguna pista de cuándo (`_RE_TIEMPO`), va el mes en curso, aclarado (decisión 1). Si la tiene y el período no sale de ella, se sigue preguntando.
 
 - ⚠️ **Lo nombrado con «en …» se usa o se repregunta** (Fly v71, 21/12/2026): a «¿cuánto gasté en comida?» Gemini a veces no mandó filtro y salió el gasto total del mes. `consultas._palabra_sin_usar`: si la palabra después de «en» no es fecha, «qué», medida ni grupo, y la consulta no la usa como categoría (nombre o pista), subcategoría ni texto, `ConsultaInvalida`.
+- **2026-12-22 (`controles.py`):** solo lee `banco_filas` y `resumenes`, no `transacciones` (sin comercio, los viajes iguales daban decenas de falsos avisos). Trampas: una compra en cuotas repite fecha y monto en cada resumen (se compara dentro del mismo resumen y cuota); los consumos en dólares tienen `pesos = 0`; IVA/IIBB traen la base entre paréntesis (`concepto` la saca) y siguen al consumo, así que no se avisan.

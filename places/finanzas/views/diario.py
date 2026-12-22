@@ -11,7 +11,7 @@ import streamlit as st
 from core.context import get_current_workspace_id, set_current_user_id, set_current_workspace_id
 from core.db import connect, get_db_path, version_datos
 from places.finanzas.core.diario import libro_diario
-from places.finanzas.helpers._format import fmt_ars, fmt_pct
+from places.finanzas.helpers._format import fmt_ars
 from places.finanzas.helpers._tour import render_tour_panel
 
 
@@ -101,11 +101,8 @@ def render() -> None:
     c1.metric("Movimientos", f"{len(df)}")
     c2.metric("Ingresos del período", fmt_ars(total_ing))
     c3.metric("Egresos del período", fmt_ars(total_egr))
-    c4.metric(
-        "Resultado neto", fmt_ars(saldo_neto),
-        delta=f"{fmt_pct(saldo_neto / total_ing * 100)} de los ingresos"
-        if total_ing > 0 else None,
-    )
+    # Sin «% de los ingresos»: en una semana sin sueldo daba -444,8% (22/12/2026).
+    c4.metric("Resultado neto", fmt_ars(saldo_neto))
 
     st.divider()
 
@@ -114,28 +111,29 @@ def render() -> None:
     df_disp = pd.DataFrame({
         "Fecha": df["fecha"].dt.strftime("%d/%m/%Y"),
         "Motivo": df["motivo"],
-        "Grupo": df["grupo"],
-        "Subcategoría": df["subcategoria"].fillna("—"),
         "Egreso": df["pasivos"].apply(_monto_firmado),
         "Ingreso": df["ingresos"].apply(_monto_firmado),
         "Saldo después": df["caja_despues"].apply(fmt_ars),
         "Comentario": df["comentario"].fillna(""),
+        "Grupo": df["grupo"],
+        "Subcategoría": df["subcategoria"].fillna("—"),
     })
 
     st.dataframe(
         df_disp, width="stretch", hide_index=True,
         height=min(700, 38 * (len(df_disp) + 1)),
         # Anchos en píxeles: con "medium" para todo, Egreso, Ingreso, Saldo y
-        # Comentario quedaban fuera de la vista (el Comentario, recortado).
+        # Comentario quedaban fuera de la vista (el Comentario, recortado). En la
+        # tablet entran ~790 px: Grupo y Subcategoría van al final (22/12/2026).
         column_config={
             "Fecha": st.column_config.TextColumn("Fecha", width=92),
-            "Motivo": st.column_config.TextColumn("Motivo", width=110),
+            "Motivo": st.column_config.TextColumn("Motivo", width=150),
+            "Egreso": st.column_config.TextColumn("Egreso", width=105),
+            "Ingreso": st.column_config.TextColumn("Ingreso", width=105),
+            "Saldo después": st.column_config.TextColumn("Saldo después", width=115),
+            "Comentario": st.column_config.TextColumn("Comentario", width=215),
             "Grupo": st.column_config.TextColumn("Grupo", width=115),
-            "Subcategoría": st.column_config.TextColumn("Subcategoría", width=105),
-            "Egreso": st.column_config.TextColumn("Egreso", width=115),
-            "Ingreso": st.column_config.TextColumn("Ingreso", width=115),
-            "Saldo después": st.column_config.TextColumn("Saldo después", width=130),
-            "Comentario": st.column_config.TextColumn("Comentario", width="large"),
+            "Subcategoría": st.column_config.TextColumn("Subcategoría"),
         },
     )
 

@@ -92,6 +92,7 @@ AYUDA = (
     "    «¿gasté más este mes que el pasado?» — te digo cómo lo entendí y la cifra\n\n"
     "*Comandos*\n"
     "  • resumen — gastos e ingresos del mes\n"
+    "  • controles — cobros que podrían estar repetidos y cargos del banco\n"
     "  • fima 512.300 efectivo 98.000 — tus saldos, para el ajuste\n"
     "    (el extracto de la caja y el resumen de la tarjeta, mandalos como archivo)\n"
     "  • deshacer — borra lo último que cargaste por acá (si fueron\n"
@@ -697,7 +698,8 @@ def _no_habilitado(limpio: str, clave: str, hoy: date) -> bool:
     Franco: si no, «fima 500 efectivo 20» se tomaría por un gasto raro.
     """
     if (_RE_COMANDO_AGENDA.match(limpio) or _RE_DOLAR.match(limpio)
-            or clave in {"agenda", "semana", "balances"} or clave.startswith("balances ")
+            or clave in {"agenda", "semana", "balances", "controles"}
+            or clave.startswith("balances ")
             or clave in ACTIVAR_GEMINI or clave in APAGAR_GEMINI):
         return True
     from places.finanzas.core import ediciones  # diferido: ediciones usa este módulo
@@ -820,6 +822,9 @@ def _interpretar(
         return Respuesta(AYUDA, "consulta")
     if clave in {"resumen", "saldo"}:
         return Respuesta(resumen_mes(conn, user_id=user_id, hoy=hoy), "consulta")
+    if clave == "controles":
+        from places.finanzas.core import controles  # diferido: controles usa este módulo
+        return Respuesta(controles.texto(conn, wid=wid, hoy=hoy), "consulta")
     if clave in DESHACER:
         return deshacer(conn, user_id=user_id, ahora=ahora, agenda=agenda,
                         id_mensaje=id_mensaje)

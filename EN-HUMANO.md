@@ -9,6 +9,26 @@ Este archivo cuenta, **en lenguaje llano y sin tecnicismos**, qué se fue hacien
 
 ---
 
+## 22 de diciembre de 2026 — Retoques en la tablet
+
+**Qué se hizo.** En Diario ya se ven el motivo completo y el comentario, y se fue el porcentaje raro. En Mensual entra la columna «Consumido». Los títulos largos de las tarjetas ya no se cortan. Saqué la previsión de $1 de Inversiones de diciembre.
+
+**Para qué te sirve.** Ves lo importante sin arrastrar la tabla.
+
+**Qué sigue.** Subirlo al servidor (deploy).
+
+---
+
+## 22 de diciembre de 2026 — El Secretario te avisa si algo se cobró dos veces
+
+**Qué se hizo.** Una palabra nueva: *controles*. Revisa el extracto del banco y los resúmenes de las tarjetas, y te dice si un mismo comercio te cobró el mismo importe dos veces en pocos días, y qué te cobró el banco (comisiones, intereses, impuestos). Marca con ⚠️ lo que merece una mirada.
+
+**Para qué te sirve.** Para reclamar a tiempo un cobro doble o una comisión nueva. Lo probé con tus datos de hoy: no hay nada raro. Solo mira y te cuenta: no cambia nada.
+
+**Qué sigue.** Subirlo al servidor (deploy). Después, que avise cuando un servicio aumenta y cuánto pagaste de intereses y comisiones en el año.
+
+---
+
 ## 22 de diciembre de 2026 — Dos movimientos iguales ya no traban el extracto
 
 **Qué se hizo.** Si el mismo importe entraba y salía dos veces en un día, la carga del extracto fallaba. Ahora el Secretario guarda los dos.

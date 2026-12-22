@@ -206,6 +206,7 @@ def test_sus_mensajes_no_abren_la_ventana_de_franco_ni_vacian_su_cola(entorno):
     "tarea: Llamar al contador",
     "agenda",
     "balances",
+    "controles",
     "fima 512.300 efectivo 98.000",
     "hola gemini",
     "#5 fecha 02/11",

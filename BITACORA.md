@@ -19,6 +19,10 @@ Qué se hizo, cuándo y **por qué**, a nivel proyecto. Una entrada por sesión 
 
 ---
 
+## 2026-12-22 — `controles`, paso 1 (cobros repetidos y cargos del banco)
+
+- Palabra nueva del Secretario, sin IA y solo de lectura (`places/finanzas/core/controles.py`). **Por qué sobre el banco y las tarjetas:** lo cargado a mano no tiene comercio, y los viajes iguales de la semana tapaban cualquier aviso útil. Criterios de Franco en `MEJORAS.md`.
+
 ## 2026-12-18 (tarde) — Fase E, paso 4, parte 2: diseño de las preguntas libres
 
 - Escrito en `docs/PLAN-LENGUAJE-NATURAL.md` (solo diseño, sin código): consulta cerrada (medida, agregación, filtro, período simbólico, comparar, desglose), qué valida el código, cómo se calcula (reconciliado con `totales_mes`/Dashboard), respuesta armada por el código, casos borde y 28 frases de prueba con su calificación. Seis decisiones abiertas para Franco.

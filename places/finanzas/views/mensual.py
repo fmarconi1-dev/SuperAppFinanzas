@@ -80,11 +80,13 @@ def _fila_tabla(motivo: str, sub: str, grupo: str, prev: float, real: float,
     pct = sem.pct_consumido(real, prev)
     dv = sem.desvio_pct(real, prev)
     fila = {
-        "Motivo": motivo, "Subcategoría": sub, "Grupo": grupo,
+        "Motivo": motivo,
         "Previsión": fmt_ars(prev), "Realidad": fmt_ars(real),
         "Desvío": fmt_ars(real - prev),
         "Desvío %": fmt_pct(dv, signo=True) if dv is not None else sem.SIN_META,
         "Consumido": sem.barra_texto(pct) if pct is not None else sem.SIN_META,
+        # Al final: en la tablet (~790 px) tapaban «Consumido» (22/12/2026).
+        "Grupo": grupo, "Subcategoría": sub,
     }
     if grupo_semaforo is None:
         color_pct = sem.GRIS
@@ -208,14 +210,12 @@ def render() -> None:
         _estilo_semaforo(df_disp, colores), width="stretch", hide_index=True,
         height=min(600, 38 * (len(df_disp) + 1)),
         column_config={
-            "Motivo": st.column_config.TextColumn("Motivo", width=170),
-            "Subcategoría": st.column_config.TextColumn("Subcategoría", width=110),
-            "Grupo": st.column_config.TextColumn("Grupo", width=115),
-            "Previsión": st.column_config.TextColumn("Previsión", width=115),
-            "Realidad": st.column_config.TextColumn("Realidad", width=115),
-            "Desvío": st.column_config.TextColumn("Desvío", width=115),
+            "Motivo": st.column_config.TextColumn("Motivo", width=190),
+            "Previsión": st.column_config.TextColumn("Previsión", width=110),
+            "Realidad": st.column_config.TextColumn("Realidad", width=110),
+            "Desvío": st.column_config.TextColumn("Desvío", width=110),
             "Desvío %": st.column_config.TextColumn(
-                "Desvío %", width=100,
+                "Desvío %", width=90,
                 help="Diferencia % entre realidad y previsión. Sin previsión "
                      "dice «Sin meta». Verde = bien, ámbar = atención, rojo = mal "
                      "(en gastos, pasarse es malo; en ingresos e inversión, "
@@ -223,6 +223,8 @@ def render() -> None:
             "Consumido": st.column_config.TextColumn(
                 "Consumido", width=160,
                 help="Realidad como % de la previsión. Mismo semáforo que Desvío %."),
+            "Grupo": st.column_config.TextColumn("Grupo", width=115),
+            "Subcategoría": st.column_config.TextColumn("Subcategoría"),
         },
     )
 
